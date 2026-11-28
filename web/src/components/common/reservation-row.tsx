@@ -18,7 +18,7 @@ export function ReservationRow(props: Props) {
   return (
     <div class="reservation-row block min-w-0">
       <div
-        class={`box-border rounded-card border bg-surface p-4 ${
+        class={`box-border rounded-card border bg-surface px-4 py-3 ${
           props.active ? "border-ink-1" : "border-line"
         }`}
       >
@@ -49,7 +49,7 @@ export function ReservationRow(props: Props) {
           </Show>
         </div>
         <Show when={props.children}>
-          <div class="mt-2 grid gap-2 text-fine text-ink-2 [overflow-wrap:anywhere] [&>*]:m-0">
+          <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-fine text-ink-2 [overflow-wrap:anywhere] [&>*]:m-0 [&>div]:w-full">
             {props.children}
           </div>
         </Show>
@@ -69,7 +69,7 @@ export function ReservationListSkeleton(props: { label?: string; rows?: number }
       <For each={Array.from({ length: props.rows ?? 4 })}>
         {() => (
           <div class="reservation-row block min-w-0" aria-hidden="true">
-            <div class="box-border rounded-card border border-line bg-surface p-4">
+            <div class="box-border rounded-card border border-line bg-surface px-4 py-3">
               <div class="flex items-center gap-3 max-sm:flex-nowrap">
                 <Skeleton class="h-4 w-2/5 rounded" />
                 <Skeleton tone="muted" class="h-6 w-16 shrink-0 rounded-pill" />
@@ -78,7 +78,7 @@ export function ReservationListSkeleton(props: { label?: string; rows?: number }
                   class="ml-auto h-9 w-14 shrink-0 rounded-card"
                 />
               </div>
-              <div class="mt-2 grid gap-2">
+              <div class="mt-2 grid gap-1">
                 <Skeleton class="h-3.5 w-3/5 rounded" />
                 <Skeleton class="h-3.5 w-2/5 rounded" />
               </div>

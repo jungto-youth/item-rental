@@ -666,12 +666,16 @@ export default function AdminReservations() {
                       reservation.status === "reserved"
                     }
                   >
-                    <span>
-                      재고 {reservation.item_rentable_qty} · 대여 중{" "}
-                      {reservation.item_rented_qty} · 승인 대기{" "}
-                      {reservation.item_pending_qty} · 예약 대기{" "}
-                      {reservation.item_reserved_qty}
-                    </span>
+                    {/* 재고 수치는 승인을 막을 때만 — 승인 가능한 행에서는 같은
+                        물품의 숫자가 반복돼 목록만 길어진다. */}
+                    <Show when={!reservation.approvable}>
+                      <span>
+                        재고 {reservation.item_rentable_qty} · 대여 중{" "}
+                        {reservation.item_rented_qty} · 승인 대기{" "}
+                        {reservation.item_pending_qty} · 예약 대기{" "}
+                        {reservation.item_reserved_qty}
+                      </span>
+                    </Show>
                     <Show when={reservation.status === "reserved"}>
                       <span class={reservation.approvable ? "" : "text-danger"}>
                         앞에 {reservation.queue_ahead_qty ?? 0}개 대기 ·{" "}

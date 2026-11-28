@@ -281,7 +281,7 @@ export default function AdminMembers() {
         : "";
 
     return (
-      <article class="member box-border min-w-0 rounded-card border border-line bg-surface p-4">
+      <article class="member box-border min-w-0 rounded-card border border-line bg-surface px-4 py-3">
         <div class="flex flex-wrap items-start gap-3">
           <div class="flex min-w-0 flex-1 items-center gap-3">
             <span class={`flex size-9 shrink-0 items-center justify-center rounded-pill text-fine font-semibold ${withdrawn ? "bg-surface-muted text-ink-2" : "bg-primary-soft text-primary-strong"}`} aria-hidden="true">
@@ -294,11 +294,10 @@ export default function AdminMembers() {
                   <Badge kind="withdrawn" />
                 </Show>
               </div>
-              <p class="mt-2 truncate text-fine text-ink-2 [&_a]:text-ink-2 [&_a]:underline [&_a]:underline-offset-2">
-                {member.email} · {phoneLine(member)}
-              </p>
-              <p class="mt-2 truncate text-fine text-ink-2">
-                소속: {member.affiliation || "미입력"}
+              <p class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-fine text-ink-2 [overflow-wrap:anywhere] [&_a]:text-ink-2 [&_a]:underline [&_a]:underline-offset-2">
+                <span>{member.email}</span>
+                <span>{phoneLine(member)}</span>
+                <span>소속: {member.affiliation || "미입력"}</span>
               </p>
             </div>
           </div>
@@ -374,7 +373,7 @@ export default function AdminMembers() {
       <For each={Array.from({ length: 4 })}>
         {() => (
           <div
-            class="member box-border min-w-0 rounded-card border border-line bg-surface p-4"
+            class="member box-border min-w-0 rounded-card border border-line bg-surface px-4 py-3"
             aria-hidden="true"
           >
             <div class="flex flex-wrap items-start gap-3">
@@ -383,7 +382,6 @@ export default function AdminMembers() {
                 <div class="min-w-0 flex-1">
                   <Skeleton class="h-4 w-1/3 rounded" />
                   <Skeleton class="mt-2 h-3.5 w-3/5 rounded" />
-                  <Skeleton class="mt-2 h-3.5 w-1/4 rounded" />
                 </div>
               </div>
               <div class="flex w-full items-center gap-2 sm:w-auto sm:flex-none">
