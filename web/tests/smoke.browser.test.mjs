@@ -705,6 +705,7 @@ try {
     await page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" }).click();
     await page.getByRole("button", { name: "주차콘 장바구니에 담기" }).click();
     await page.getByText(/장바구니 2종/).waitFor();
+    await page.getByText(/최대 20종/).waitFor();
     await page.getByRole("link", { name: "신청하기" }).click();
     await page.waitForURL(/\/cart$/);
     await page.locator(".cart-line").first().waitFor();
@@ -732,6 +733,26 @@ try {
       "4인용 텐트 장바구니에 담기",
     );
     console.log("PASS cart toggle");
+    await context.close();
+  }
+
+  // 3-5) 담기 칩은 모바일에서 44px 이상의 터치 타깃을 가진다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    const chip = page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" });
+    const box = await chip.boundingBox();
+    assert.ok(box && box.height >= 44, `담기 칩 터치 타깃이 44px 미만: ${box?.height}`);
+    await chip.tap();
+    await page.getByText(/장바구니 1종/).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/", "담기 칩을 눌러도 상세로 이동하지 않는다");
+    console.log("PASS cart chip touch target");
     await context.close();
   }
 
@@ -1328,6 +1349,20 @@ try {
     await page.getByText("무선 마이크 · 2개", { exact: true }).waitFor();
     await page.getByText(/앞에 2개 대기 중/).waitFor();
     console.log("PASS my rentals reserved section");
+    await context.close();
+  }
+
+  // 16-3) 대여 중 취소는 반납과 구분되는 파괴적 액션으로 보인다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    const row = page.locator(".reservation-row", { hasText: "10/30 청년 모임" });
+    const cancel = row.getByRole("button", { name: /취소/ });
+    assert.equal(await cancel.textContent(), "대여 취소");
+    assert.match((await cancel.getAttribute("class")) ?? "", /border-danger/);
+    console.log("PASS rental cancel is distinct destructive action");
     await context.close();
   }
 

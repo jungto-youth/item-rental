@@ -148,7 +148,7 @@ export function ItemCard(props: {
       <Show when={showToggle()}>
         <button
           type="button"
-          class={`absolute top-2 right-2 z-10 inline-flex h-8 cursor-pointer items-center gap-1 rounded-pill border px-2 text-12 font-semibold shadow-menu transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1 disabled:cursor-not-allowed disabled:opacity-45 ${
+          class={`absolute top-2 right-2 z-10 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-pill border px-2 text-12 font-semibold shadow-menu transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1 disabled:cursor-not-allowed disabled:opacity-45 ${
             inCartQty() > 0
               ? "border-primary bg-primary-soft text-primary-strong enabled:hover:bg-surface"
               : "border-line bg-surface text-ink-1 enabled:hover:border-line-strong enabled:hover:bg-surface-muted"

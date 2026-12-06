@@ -356,7 +356,7 @@ export default function MyRentals() {
                                         반납하기
                                       </Button>
                                       <Button
-                                        variant="secondary"
+                                        variant="danger"
                                         loading={
                                           mine() &&
                                           processing()?.kind === "cancel"
@@ -364,7 +364,7 @@ export default function MyRentals() {
                                         disabled={blocked()}
                                         onClick={() => void onCancel(reservation)}
                                       >
-                                        취소
+                                        대여 취소
                                       </Button>
                                     </>
                                   }
