@@ -25,6 +25,13 @@ jobs:
       - name: Unit tests (DB 불필요 — Sql 스텁)
         run: npm test
 
+      # test:web은 실제 Chromium으로 화면을 열고 axe 접근성 검사까지 돈다.
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke + axe accessibility
+        run: npm run test:web
+
       - name: Build deployed web app (SolidJS)
         run: npm run build
 

@@ -18,7 +18,7 @@ npm run build && npm run check:production
 
 ### 남은 것
 
-- [ ] 시각 회귀를 CI에 넣기 (CI는 `check`·`test`·`build`만 돈다)
+- [ ] 시각 회귀를 CI에 넣기 (CI는 `check`·`test`·`test:web`·`build`를 돈다)
 - [ ] 1024px 경계 기준선 (레이아웃이 갈라지는 지점인데 390/768/1280만 캡처)
 - [ ] 5명 사용성 테스트
 - [ ] 상세 사진 없음 화면의 밀도, 관리자 회원 행의 모바일 액션 정렬
