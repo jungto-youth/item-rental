@@ -529,7 +529,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
       <div class="max-w-full">
         <form id="item-form" class="flex flex-col gap-4" onSubmit={handleSave}>
           <Show when={error()}>
-            <p class="m-0 rounded-card border border-danger bg-danger-soft px-4 py-2 text-fine leading-normal text-danger" role="alert" tabindex="-1" ref={errorBanner}>
+            <p class="m-0 rounded-card border border-danger bg-danger-soft px-4 py-2 text-fine leading-normal text-danger-strong" role="alert" tabindex="-1" ref={errorBanner}>
               {error()}
             </p>
           </Show>

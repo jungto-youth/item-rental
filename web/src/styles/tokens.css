@@ -35,6 +35,8 @@
   --warning-soft: #fffbeb;
   --danger: #dc2626;
   /* 오류·삭제 */
+  --danger-strong: #b91c1c;
+  /* danger-soft 면 위 글자 (AA 4.5:1) */
   --danger-soft: #fef2f2;
   /* 오류 배너 면 */
 

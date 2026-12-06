@@ -93,6 +93,7 @@ const COLOR_GROUPS = [
       { name: "warning", value: "#b45309", use: "수리 중·승인 대기" },
       { name: "warning-soft", value: "#fffbeb", use: "경고 면" },
       { name: "danger", value: "#dc2626", use: "오류·삭제·거절" },
+      { name: "danger-strong", value: "#b91c1c", use: "오류 면 위 글자" },
       { name: "danger-soft", value: "#fef2f2", use: "오류 면" },
     ],
   },

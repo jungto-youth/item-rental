@@ -15,7 +15,7 @@ export function Notice(props: Props) {
       <div
         class={`flex items-center justify-between gap-4 rounded-card border p-4 text-fine leading-normal ${
           tone() === "danger"
-            ? "border-danger bg-danger-soft text-danger"
+            ? "border-danger bg-danger-soft text-danger-strong"
             : "border-line bg-surface text-ink-1"
         }`}
         role={props.alert ? "alert" : "status"}

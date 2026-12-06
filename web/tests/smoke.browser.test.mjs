@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
 
 const screenshotDir = fileURLToPath(
   new URL("./visual/current/", import.meta.url),
@@ -1509,6 +1510,43 @@ try {
     await context.close();
   }
   console.log("PASS no horizontal overflow at 390px");
+
+  // 18) 주요 화면에 axe critical/serious 접근성 위반이 없다.
+  {
+    for (const [label, path, user, ready] of [
+      ["홈", "/", MEMBER, ".item-card"],
+      ["물품 상세", "items/101", MEMBER, "h1"],
+      ["대여 내역", "my/rentals", MEMBER, ".reservation-row"],
+      ["장바구니", "cart", MEMBER, "h1"],
+      ["로그인", "login", null, "text=Google로 계속하기"],
+      ["대여 관리", "admin/reservations", ADMIN, ".reservation-row"],
+    ]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      await mockApi(page, user);
+      await page.goto(new URL(path, base).href);
+      await page.locator(ready).first().waitFor();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      const blocking = results.violations.filter(
+        (violation) =>
+          violation.impact === "critical" || violation.impact === "serious",
+      );
+      assert.deepEqual(
+        blocking.map(
+          (violation) =>
+            `${violation.id} (${violation.impact}) ${violation.nodes.length}건 — ${violation.help} [${violation.nodes
+              .map((node) => node.target.join(" "))
+              .join(" | ")}]`,
+        ),
+        [],
+        `${label} 접근성 위반`,
+      );
+      console.log(`PASS axe ${label}`);
+      await context.close();
+    }
+  }
 
   await writeFile(path.join(screenshotDir, ".gitkeep"), "");
 } finally {

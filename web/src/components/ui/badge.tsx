@@ -23,11 +23,11 @@ const TONES: Record<string, string> = {
   unavailable: "bg-surface-muted text-ink-2",
   admin: "bg-primary-soft text-primary-strong",
   repair: "bg-warning-soft text-warning",
-  overdue: "bg-danger-soft text-danger",
+  overdue: "bg-danger-soft text-danger-strong",
   pending: "bg-warning-soft text-warning",
   open: "bg-warning-soft text-warning",
   answered: "bg-primary-soft text-primary-strong",
-  rejected: "bg-danger-soft text-danger",
+  rejected: "bg-danger-soft text-danger-strong",
   neutral: "bg-surface-muted text-ink-2",
 };
 

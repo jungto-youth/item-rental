@@ -303,7 +303,7 @@ export function ReturnDialog(props: {
 
             <Show when={error()}>
               <p
-                class="mt-3 mb-0 rounded-card border border-danger bg-danger-soft px-4 py-2 text-fine leading-normal text-danger"
+                class="mt-3 mb-0 rounded-card border border-danger bg-danger-soft px-4 py-2 text-fine leading-normal text-danger-strong"
                 role="alert"
               >
                 {error()}

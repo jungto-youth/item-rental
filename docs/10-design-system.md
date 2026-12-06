@@ -27,7 +27,7 @@ SolidJS SPA(`web/`)이고, 룩은 중립 회색 바탕 · 흰 카드 · 오렌�
 | `--border` / `--border-strong` | `#e5e7eb` / `#d1d5db` | 헤어라인 / 입력 경계 |
 | `--primary` / `--primary-strong` / `--primary-deep` / `--primary-soft` | `#ea580c` / `#c2410c` / `#9a3412` / `#fff1e8` | 액션·선택 |
 | `--warning` / `--warning-soft` | `#b45309` / `#fffbeb` | 수리 중 |
-| `--danger` / `--danger-soft` | `#dc2626` / `#fef2f2` | 오류·삭제 |
+| `--danger` / `--danger-strong` / `--danger-soft` | `#dc2626` / `#b91c1c` / `#fef2f2` | 오류·삭제 / 연한 면 위 글자 |
 
 - 새 색은 토큰에 먼저 추가한다. 컴포넌트에 hex를 직접 쓰지 않는다.
 - 대비: 텍스트 4.5:1, UI 경계·포커스 3:1 이상.
