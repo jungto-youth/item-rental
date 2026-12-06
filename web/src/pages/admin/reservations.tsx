@@ -11,6 +11,7 @@ import { AdminPage } from "../../components/admin/admin-page";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Chip } from "../../components/ui/chip";
+import { MobileGuide } from "../../components/ui/mobile-guide";
 import { Empty } from "../../components/ui/empty";
 import { Input } from "../../components/ui/input";
 import { Modal } from "../../components/ui/modal";
@@ -521,6 +522,14 @@ export default function AdminReservations() {
         />
       }
     >
+      <MobileGuide
+        title="처리 안내"
+        summary="승인·거절은 재고를 다시 확인하고, 반납은 회수 확인 사진을 남깁니다"
+      >
+        예약은 반납 순서대로 승인 후보가 되며, 승인할 때 반납 예정일을 정합니다.
+        회원이 직접 반납한 건은 목록에 따로 표시되고, 반납 예정일이 지난 건은
+        기한 지남 필터로 볼 수 있습니다.
+      </MobileGuide>
       <Show
         when={filtered().length > 0}
         fallback={

@@ -154,7 +154,8 @@ export default function ItemDetail(props: { params: Record<string, string> }) {
   );
 
   return (
-    <div class="block">
+    // 모바일 하단 고정 CTA가 푸터를 가리지 않아야 한다 (카트 하단 바와 같은 보정).
+    <div class="block pb-[calc(80px+env(safe-area-inset-bottom,0px))] lg:pb-0">
       <Show when={error()}>
         {topNav()}
         <Empty

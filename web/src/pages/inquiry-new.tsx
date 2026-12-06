@@ -5,6 +5,7 @@ import { navigate } from "../router";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { PageHeader } from "../components/ui/page-header";
+import { MobileGuide } from "../components/ui/mobile-guide";
 import { Notice } from "../components/ui/notice";
 import { Skeleton } from "../components/ui/skeleton";
 import { TextButton } from "../components/ui/text-button";
@@ -116,6 +117,11 @@ export default function InquiryNew() {
         title="문의하기"
         subtitle="답변은 문의 내역에서 확인할 수 있습니다."
       />
+
+      <MobileGuide title="작성 안내" summary="답변은 문의 내역에서 확인합니다">
+        개인정보가 포함된 급한 내용은 관리자에게 직접 연락해 주세요. 답변이
+        등록되면 문의 내역과 알림에서 확인할 수 있습니다.
+      </MobileGuide>
 
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div class="min-w-0">

@@ -756,6 +756,78 @@ try {
     await context.close();
   }
 
+  // 3-6) 모바일 상세는 스크롤 없이 하단 CTA로 신청할 수 있다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("items/101", base).href);
+    const bar = page.locator(".mobile-rental-bar");
+    await bar.waitFor();
+    const button = bar.getByRole("button", { name: "대여하기", exact: true });
+    const box = await button.boundingBox();
+    assert.ok(
+      box && box.y > 700 && box.y + box.height <= 844,
+      `하단 CTA 위치 이상: ${JSON.stringify(box)}`,
+    );
+    await page.getByLabel("메모 *").fill("청년 모임용");
+    await button.tap();
+    await page.getByText("대여를 신청했습니다", { exact: true }).waitFor();
+    console.log("PASS mobile detail sticky CTA");
+    await context.close();
+  }
+
+  // 3-7) 데스크톱 상세에서는 하단 CTA 바를 쓰지 않는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("items/101", base).href);
+    await page.getByRole("heading", { name: "4인용 텐트", exact: true }).waitFor();
+    assert.equal(await page.locator(".mobile-rental-bar").isVisible(), false);
+    console.log("PASS desktop has no sticky CTA");
+    await context.close();
+  }
+
+  // 3-8) 모바일에서는 사라지는 우측 안내 대신 요약이 본문에 남는다.
+  {
+    for (const [label, path, user, title] of [
+      ["홈", "/", MEMBER, "대여 안내"],
+      ["대여 내역", "my/rentals", MEMBER, "반납 안내"],
+      ["장바구니", "cart", MEMBER, "신청 안내"],
+      ["문의 작성", "inquiries/new", MEMBER, "작성 안내"],
+      ["문의 상세", "inquiries/17", MEMBER, "답변 안내"],
+      ["대여 관리", "admin/reservations", ADMIN, "처리 안내"],
+    ]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await mockApi(page, user);
+      await page.goto(new URL(path, base).href);
+      const guide = page.locator(".mobile-guide");
+      await guide.waitFor();
+      const summary = (await guide.locator("summary").textContent()) ?? "";
+      assert.ok(summary.includes(title), `${label} 안내 제목: ${summary}`);
+      await context.close();
+    }
+    console.log("PASS mobile guide on 6 screens");
+  }
+
+  // 3-9) 데스크톱에서는 안내 요약을 쓰지 않는다 (우측 패널이 있으므로).
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.locator(".home-side").waitFor();
+    assert.equal(await page.locator(".mobile-guide").isVisible(), false);
+    console.log("PASS desktop keeps side panel only");
+    await context.close();
+  }
+
   // 4) 검색과 상태 필터가 목록을 좁힌다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

@@ -37,6 +37,12 @@ export function ItemRentalForm(props: {
   const nowQty = () => Math.min(qty(), availableNow());
   const waitQty = () => Math.max(0, qty() - availableNow());
   const needsDueDate = () => nowQty() > 0;
+  const submitLabel = () =>
+    nowQty() > 0 && waitQty() > 0
+      ? "대여 신청 + 예약"
+      : waitQty() > 0
+        ? "예약하기"
+        : "대여하기";
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -276,22 +282,41 @@ export function ItemRentalForm(props: {
                   </Show>
 
                   <Button
-                    class="mt-6 w-full"
+                    class="mt-6 w-full max-lg:hidden"
                     variant="primary"
                     type="submit"
                     loading={saving()}
                   >
-                    {nowQty() > 0 && waitQty() > 0
-                      ? "대여 신청 + 예약"
-                      : waitQty() > 0
-                        ? "예약하기"
-                        : "대여하기"}
+                    {submitLabel()}
                   </Button>
                   <p class="mt-2 text-fine leading-normal text-ink-2">
                     {waitQty() > 0
                       ? "예약분은 반납 순서대로 승인됩니다. 반납 예정일은 승인할 때 정해집니다."
                       : "신청 후 관리자가 승인하면 대여가 시작됩니다."}
                   </p>
+
+                  {/* 모바일에서는 폼 위 정보를 다 지나야 버튼이 나온다 — 하단에 고정해
+                      스크롤 위치와 무관하게 신청할 수 있게 한다. 제출은 같은 폼을 쓴다. */}
+                  <div class="mobile-rental-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] lg:hidden">
+                    <div class="mx-auto flex w-full max-w-layout items-center gap-3">
+                      <p class="m-0 min-w-0 flex-1 text-fine leading-normal text-ink-2">
+                        지금 대여{" "}
+                        <b class="font-semibold text-ink-1 tabular-nums">{nowQty()}개</b>
+                        <Show when={waitQty() > 0}>
+                          {" · 예약 대기 "}
+                          <b class="font-semibold text-ink-1 tabular-nums">{waitQty()}개</b>
+                        </Show>
+                      </p>
+                      <Button
+                        class="w-36 shrink-0"
+                        variant="primary"
+                        type="submit"
+                        loading={saving()}
+                      >
+                        {submitLabel()}
+                      </Button>
+                    </div>
+                  </div>
                 </form>
               </Show>
             </Show>

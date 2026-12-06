@@ -8,6 +8,7 @@ import { confirmDialog } from "../utils/confirm";
 import { Button } from "../components/ui/button";
 import { Empty } from "../components/ui/empty";
 import { PageHeader } from "../components/ui/page-header";
+import { MobileGuide } from "../components/ui/mobile-guide";
 import { ChevronDownIcon, CheckIcon } from "../components/icons";
 import {
   ReservationListSkeleton,
@@ -189,6 +190,16 @@ export default function MyRentals() {
                   title="대여 내역"
                   subtitle="신청한 물품의 승인 상태와 지난 기록을 확인합니다."
                 />
+
+                <MobileGuide
+                  title="반납 안내"
+                  summary="승인 대기·예약 대기는 취소, 대여 중은 반납하기"
+                >
+                  승인 대기·예약 대기 중인 신청은 취소할 수 있습니다. 예약은 반납
+                  순서대로 승인되며, 대여가 시작되면 반납하기를 눌러 바로
+                  반납합니다. 반납할 때 물품 상태 사진을 남길 수 있고, 반납
+                  예정일이 지나면 기한 지남으로 표시됩니다.
+                </MobileGuide>
 
                 <Show when={message()}>
                   <p

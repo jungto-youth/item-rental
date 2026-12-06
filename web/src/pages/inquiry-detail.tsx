@@ -8,6 +8,7 @@ import { Button } from "../components/ui/button";
 import { Empty } from "../components/ui/empty";
 import { Notice } from "../components/ui/notice";
 import { PageHeader } from "../components/ui/page-header";
+import { MobileGuide } from "../components/ui/mobile-guide";
 import { Skeleton } from "../components/ui/skeleton";
 import { TextButton } from "../components/ui/text-button";
 import { ChevronLeftIcon } from "../components/icons";
@@ -94,6 +95,14 @@ export default function InquiryDetail(props: { params: Record<string, string> })
         title="문의 상세"
         subtitle="문의 내용과 관리자 답변을 확인합니다."
       />
+
+      <MobileGuide
+        title="답변 안내"
+        summary="답변이 등록되면 상태가 답변 완료로 바뀝니다"
+      >
+        관리자가 답변을 등록하면 문의 상태가 바뀌고 알림이 갑니다. 등록된 답변은
+        아래에서 확인할 수 있습니다.
+      </MobileGuide>
 
       <Show when={!loading()} fallback={renderSkeleton()}>
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
