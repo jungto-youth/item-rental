@@ -215,14 +215,21 @@ export default function MyRentals() {
 
                 <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <div class="min-w-0">
-                    <Show when={pendingList().length > 0}>
-                      <section class="mb-8">
-                        <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
-                          승인 대기
-                        </h2>
-                        <p class="mt-2 text-fine leading-normal text-ink-2">
-                          관리자가 승인하면 대여가 시작됩니다.
-                        </p>
+                    <section class="mb-8">
+                      <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
+                        진행 중
+                      </h2>
+                      <p class="mt-2 text-fine leading-normal text-ink-2">
+                        관리자 승인이나 반납을 기다리는 신청입니다.
+                      </p>
+                      <Show
+                        when={pendingList().length + reservedList().length > 0}
+                        fallback={
+                          <p class="mt-6 text-fine leading-normal text-ink-2">
+                            진행 중인 신청이 없습니다
+                          </p>
+                        }
+                      >
                         <div class="mt-6 grid gap-2">
                           <For each={pendingList()}>
                             {(reservation) => {
@@ -263,20 +270,6 @@ export default function MyRentals() {
                               );
                             }}
                           </For>
-                        </div>
-                      </section>
-                    </Show>
-
-                    <Show when={reservedList().length > 0}>
-                      <section class="mb-8">
-                        <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
-                          예약 대기
-                        </h2>
-                        <p class="mt-2 text-fine leading-normal text-ink-2">
-                          지금은 재고가 없어 반납을 기다리고 있습니다. 반납되면 오래된 예약부터
-                          승인되며, 반납 예정일은 승인할 때 정해집니다.
-                        </p>
-                        <div class="mt-6 grid gap-2">
                           <For each={reservedList()}>
                             {(reservation) => {
                               const mine = () =>
@@ -320,8 +313,8 @@ export default function MyRentals() {
                             }}
                           </For>
                         </div>
-                      </section>
-                    </Show>
+                      </Show>
+                    </section>
 
                     <section>
                       <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">현재 대여 중</h2>

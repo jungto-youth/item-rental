@@ -1411,16 +1411,38 @@ try {
     await context.close();
   }
 
-  // 16-1) 내 대여에 예약 대기 섹션과 순번이 보인다.
+  // 16-1) 승인 대기와 예약 대기는 '진행 중' 한 섹션에 모이고 배지로 구분된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await mockApi(page, MEMBER);
     await page.goto(new URL("my/rentals", base).href);
-    await page.getByText("예약 대기", { exact: true }).waitFor();
-    await page.getByText("무선 마이크 · 2개", { exact: true }).waitFor();
-    await page.getByText(/앞에 2개 대기 중/).waitFor();
-    console.log("PASS my rentals reserved section");
+    const activeSection = page.locator("section", {
+      has: page.getByRole("heading", { name: "진행 중", exact: true }),
+    });
+    await activeSection.waitFor();
+    assert.equal(await activeSection.locator(".reservation-row").count(), 2);
+    await activeSection.getByText("무선 마이크 · 2개", { exact: true }).waitFor();
+    await activeSection.getByText(/앞에 2개 대기 중/).waitFor();
+    console.log("PASS my rentals active section");
+    await context.close();
+  }
+
+  // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.route("**/api/reservations/mine", (route) =>
+      route.fulfill({ json: { reservations: [] } }),
+    );
+    await page.goto(new URL("my/rentals", base).href);
+    await page.getByText("진행 중인 신청이 없습니다", { exact: true }).waitFor();
+    const top = async (title) =>
+      (await page.getByRole("heading", { name: title, exact: true }).first().boundingBox()).y;
+    assert.ok((await top("진행 중")) < (await top("현재 대여 중")));
+    assert.ok((await top("현재 대여 중")) < (await top("대여 이력")));
+    console.log("PASS my rentals fixed section order");
     await context.close();
   }
 
