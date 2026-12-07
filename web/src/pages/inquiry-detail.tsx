@@ -17,11 +17,13 @@ export default function InquiryDetail(props: { params: Record<string, string> })
   const [inquiry, setInquiry] = createSignal<Inquiry | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal("");
+  const [notFound, setNotFound] = createSignal(false);
   const created = () =>
     new URLSearchParams(window.location.search).get("created") === "1";
 
   const load = async () => {
     setError("");
+    setNotFound(false);
     try {
       const res = await api<{ inquiry: Inquiry }>(
         `/api/inquiries/${props.params.id}`,
@@ -29,8 +31,10 @@ export default function InquiryDetail(props: { params: Record<string, string> })
       setInquiry(res.inquiry);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
+        setNotFound(true);
         setError("문의를 찾을 수 없습니다");
       } else {
+        setNotFound(false);
         setError(
           err instanceof Error ? err.message : "문의를 불러오지 못했습니다",
         );
@@ -111,11 +115,13 @@ export default function InquiryDetail(props: { params: Record<string, string> })
               when={!error()}
               fallback={
                 <Empty state="error" text={error()}>
-                  <Button variant="primary" onClick={retry}>
-                    다시 시도
-                  </Button>
+                  <Show when={!notFound()}>
+                    <Button variant="primary" onClick={retry}>
+                      다시 시도
+                    </Button>
+                  </Show>
                   <Button variant="secondary" onClick={() => navigate("/inquiries")}>
-                    문의 내역
+                    문의 내역으로
                   </Button>
                 </Empty>
               }

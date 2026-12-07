@@ -294,10 +294,22 @@ export default function AdminMembers() {
                   <Badge kind="withdrawn" />
                 </Show>
               </div>
-              <p class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-fine text-ink-2 [overflow-wrap:anywhere] [&_a]:text-ink-2 [&_a]:underline [&_a]:underline-offset-2">
-                <span>{member.email}</span>
-                <span>{phoneLine(member)}</span>
-                <span>소속: {member.affiliation || "미입력"}</span>
+              <p class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-fine text-ink-2 [&_a]:text-ink-2 [&_a]:underline [&_a]:underline-offset-2">
+                <span class="min-w-0 max-w-full truncate" title={member.email}>
+                  {member.email}
+                </span>
+                <span
+                  class="min-w-0 max-w-full truncate"
+                  title={member.phone ?? "연락처 미등록"}
+                >
+                  {phoneLine(member)}
+                </span>
+                <span
+                  class="min-w-0 max-w-full truncate"
+                  title={`소속: ${member.affiliation || "미입력"}`}
+                >
+                  소속: {member.affiliation || "미입력"}
+                </span>
               </p>
             </div>
           </div>
@@ -347,6 +359,7 @@ export default function AdminMembers() {
               </span>
               <Button
                 variant="danger"
+                class="max-sm:flex-1"
                 title={lastAdmin ? "마지막 관리자는 탈퇴할 수 없습니다" : ""}
                 loading={processingKey() === withdrawKey}
                 disabled={lastAdmin || otherRowBusy(member, "withdraw")}

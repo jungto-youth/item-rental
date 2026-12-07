@@ -1514,6 +1514,55 @@ try {
   }
   console.log("PASS no horizontal overflow at 390px");
 
+  // 17-1) 삭제된 문의(404)에는 재시도 대신 목록으로 보낸다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.route("**/api/inquiries/999", (route) =>
+      route.fulfill({ status: 404, json: { error: "not_found" } }),
+    );
+    await page.goto(new URL("inquiries/999", base).href);
+    await page.getByText("문의를 찾을 수 없습니다", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "다시 시도" }).isVisible(),
+      false,
+    );
+    await page.getByRole("button", { name: "문의 내역으로" }).waitFor();
+    console.log("PASS inquiry 404 has no retry");
+    await context.close();
+  }
+
+  // 17-2) 긴 이메일은 말줄임으로 자르고, 모바일에서 역할/탈퇴가 폭을 나눈다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("admin/members", base).href);
+    const card = page.locator(".member", { hasText: "very.long.email.address" });
+    const email = card.locator("span", {
+      hasText: "very.long.email.address.for.testing.overflow@example.invalid",
+    });
+    const style = await email.evaluate((el) => {
+      const computed = getComputedStyle(el);
+      return { textOverflow: computed.textOverflow, whiteSpace: computed.whiteSpace };
+    });
+    assert.equal(style.textOverflow, "ellipsis");
+    assert.equal(style.whiteSpace, "nowrap");
+    assert.equal(
+      await email.getAttribute("title"),
+      "very.long.email.address.for.testing.overflow@example.invalid",
+    );
+    const selectBox = await card.locator("select").boundingBox();
+    const buttonBox = await card.getByRole("button", { name: "탈퇴" }).boundingBox();
+    assert.ok(
+      selectBox && buttonBox && Math.abs(selectBox.width - buttonBox.width) <= 2,
+      `select ${selectBox?.width} vs button ${buttonBox?.width}`,
+    );
+    console.log("PASS admin member long text and mobile actions");
+    await context.close();
+  }
+
   // 18) 주요 화면에 axe critical/serious 접근성 위반이 없다.
   {
     for (const [label, path, user, ready] of [
