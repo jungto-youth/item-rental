@@ -1660,6 +1660,22 @@ try {
     console.log("PASS admin nav uses account menu on mobile");
   }
 
+  // 20) 모바일 관리자 홈에는 관리자 전용 안내를 두지 않고 공통 대여 안내만 남긴다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(base);
+    await page.locator(".item-card").first().waitFor();
+    assert.equal(
+      await page.locator(".mobile-guide", { hasText: "관리자 안내" }).count(),
+      0,
+    );
+    await page.locator(".mobile-guide", { hasText: "대여 안내" }).waitFor();
+    console.log("PASS no admin-only mobile guide");
+    await context.close();
+  }
+
   // 18) 주요 화면에 axe critical/serious 접근성 위반이 없다.
   {
     for (const [label, path, user, ready] of [

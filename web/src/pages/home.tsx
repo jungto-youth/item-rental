@@ -81,17 +81,13 @@ export default function Home() {
         subtitle="함께 쓰는 물품과 대여 상태를 확인합니다."
       />
 
+      {/* 관리자도 물품을 빌릴 수 있으므로 역할과 무관하게 같은 대여 안내를 둔다.
+          관리자 전용 안내는 데스크톱 우측 패널(등록 버튼 포함)에서만 의미가 있다. */}
       <MobileGuide
-        title={isAdmin() ? "관리자 안내" : "대여 안내"}
-        summary={
-          isAdmin()
-            ? "등록·수정과 반납 처리는 상단 메뉴에서"
-            : "신청 후 관리자가 승인하면 대여가 시작됩니다"
-        }
+        title="대여 안내"
+        summary="신청 후 관리자가 승인하면 대여가 시작됩니다"
       >
-        {isAdmin()
-          ? "물품 등록·수정과 반납 처리는 상단 메뉴에서 할 수 있습니다."
-          : "진행 상황은 대여 내역에서 확인합니다."}
+        진행 상황은 대여 내역에서 확인합니다.
       </MobileGuide>
 
       <div class="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
