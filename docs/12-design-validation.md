@@ -13,6 +13,8 @@ npm run build && npm run check:production
 
 - `test:web` 스크린샷은 `web/tests/visual/current/`에 390/768/1024/1280 폭으로
   남고 커밋하지 않는다. 1024px는 2열 셸이 갈라지는 경계다.
+- 스크린샷은 `ko-KR` 로케일(`--lang=ko-KR`)로 찍는다 — 네이티브 date input
+  같은 브라우저 UI가 로케일을 따르기 때문이다.
 - 기준선은 **같은 브라우저/OS에서만** 일치한다. 다른 환경에서 갱신하면 전부 어긋난다.
 - 접근성 기준은 WCAG 2.2 AA. `test:web`이 주요 화면을 axe로 스캔하고,
   critical·serious 위반이 있으면 실패한다.

@@ -519,7 +519,8 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch();
+  // 네이티브 date input 표시는 브라우저 UI 언어를 따른다 — 기준선도 한국어로.
+  browser = await chromium.launch({ args: ["--lang=ko-KR"] });
   const base = server.resolvedUrls.local[0];
 
   // 1) 로그인하지 않으면 보호 화면은 /login 으로 먼저 이동한다.
@@ -616,6 +617,9 @@ try {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       reducedMotion: "reduce",
+      // 기준선 스크린샷은 실제 사용자와 같은 한국어 로케일로 찍는다.
+      // 네이티브 date input 같은 브라우저 UI가 로케일을 따르기 때문이다.
+      locale: "ko-KR",
     });
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
