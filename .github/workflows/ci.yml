@@ -32,6 +32,16 @@ jobs:
       - name: Browser smoke + axe accessibility
         run: npm run test:web
 
+      # 기준선 비교는 환경(브라우저/OS)에 민감해 로컬에서 한다. CI는 결과 PNG만 보관한다.
+      - name: Upload visual screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-current
+          path: web/tests/visual/current/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Build deployed web app (SolidJS)
         run: npm run build
 

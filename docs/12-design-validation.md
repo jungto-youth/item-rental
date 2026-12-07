@@ -19,7 +19,8 @@ npm run build && npm run check:production
 
 ### 남은 것
 
-- [ ] 시각 회귀를 CI에 넣기 (CI는 `check`·`test`·`test:web`·`build`를 돈다)
+- [ ] 시각 회귀 자동 비교 — 지금은 CI가 `visual-current` artifact를 7일 보관하고,
+  비교는 같은 브라우저/OS의 로컬에서 한다.
 - [ ] 5명 사용성 테스트
 - [ ] 상세 사진 없음 화면의 밀도, 관리자 회원 행의 모바일 액션 정렬
 
