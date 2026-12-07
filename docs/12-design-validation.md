@@ -11,7 +11,8 @@ npm run test:web           # 390/1280 브라우저 스모크 (스크린샷은 cu
 npm run build && npm run check:production
 ```
 
-- `test:web` 스크린샷은 `web/tests/visual/current/`에 남고 커밋하지 않는다.
+- `test:web` 스크린샷은 `web/tests/visual/current/`에 390/768/1024/1280 폭으로
+  남고 커밋하지 않는다. 1024px는 2열 셸이 갈라지는 경계다.
 - 기준선은 **같은 브라우저/OS에서만** 일치한다. 다른 환경에서 갱신하면 전부 어긋난다.
 - 접근성 기준은 WCAG 2.2 AA. `test:web`이 주요 화면을 axe로 스캔하고,
   critical·serious 위반이 있으면 실패한다.
@@ -19,7 +20,6 @@ npm run build && npm run check:production
 ### 남은 것
 
 - [ ] 시각 회귀를 CI에 넣기 (CI는 `check`·`test`·`test:web`·`build`를 돈다)
-- [ ] 1024px 경계 기준선 (레이아웃이 갈라지는 지점인데 390/768/1280만 캡처)
 - [ ] 5명 사용성 테스트
 - [ ] 상세 사진 없음 화면의 밀도, 관리자 회원 행의 모바일 액션 정렬
 

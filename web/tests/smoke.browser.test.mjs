@@ -633,11 +633,14 @@ try {
         }
       }, entries);
     }
-    for (const width of [390, 1280]) {
-      await page.setViewportSize({
-        width,
-        height: width === 390 ? 844 : 900,
-      });
+    // 1024px는 2열 셸이 갈라지는 경계다. 390/768/1024/1280을 모두 남긴다.
+    for (const [width, height] of [
+      [390, 844],
+      [768, 1024],
+      [1024, 900],
+      [1280, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
       await page.goto(new URL(screen.path.replace(/^\//, ""), base).href, {
         waitUntil: "networkidle",
       });
