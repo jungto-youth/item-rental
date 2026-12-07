@@ -612,6 +612,9 @@ export default function Cart() {
                 onInput={setMemo}
                 required
               />
+              <p class="mt-1 text-fine leading-normal text-ink-2">
+                모든 물품에 공통으로 남습니다
+              </p>
 
               <Show when={message()}>
                 <p

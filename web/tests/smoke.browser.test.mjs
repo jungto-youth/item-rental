@@ -717,6 +717,7 @@ try {
     await page.getByRole("link", { name: "신청하기" }).click();
     await page.waitForURL(/\/cart$/);
     await page.locator(".cart-line").first().waitFor();
+    await page.getByText("모든 물품에 공통으로 남습니다", { exact: true }).waitFor();
     await page.getByLabel("메모 *").fill("청년 모임용");
     await page.getByRole("button", { name: "대여 신청", exact: true }).click();
     await page.getByText("2종을 신청했습니다", { exact: true }).waitFor();
