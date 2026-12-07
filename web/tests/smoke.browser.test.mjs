@@ -1518,6 +1518,26 @@ try {
   }
   console.log("PASS no horizontal overflow at 390px");
 
+  // 16-5) 관리자 대여 행의 날짜와 처리자에 라벨이 붙어 스캔하기 쉽다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("admin/reservations", base).href);
+    const pending = page.locator(".reservation-row", { hasText: "주말 캠핑" });
+    await pending.getByText("대여 신청 2026-11-02", { exact: true }).waitFor();
+    await pending.getByText("반납 예정 2026-11-12", { exact: true }).waitFor();
+    const reserved = page
+      .locator(".reservation-row", { hasText: "행사용" })
+      .filter({ hasText: "예약 가능" });
+    await reserved.getByText("예약 신청 2026-11-03", { exact: true }).waitFor();
+    const returned = page.locator(".reservation-row", { hasText: "반납 완료" });
+    await returned.getByText("반납 2026-10-22", { exact: true }).waitFor();
+    await returned.getByText("반납 처리 김운영", { exact: true }).waitFor();
+    console.log("PASS admin reservation meta labels");
+    await context.close();
+  }
+
   // 17-1) 삭제된 문의(404)에는 재시도 대신 목록으로 보낸다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

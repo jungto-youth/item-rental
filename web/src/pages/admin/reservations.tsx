@@ -695,15 +695,15 @@ export default function AdminReservations() {
                     </Show>
                   </Show>
                   <span>
-                    {fmtKstDate(reservation.created_at)}{" "}
-                    {reservation.status === "reserved" ? "예약" : "대여"}
-                    {reservation.status === "returned"
-                      ? ` → ${fmtKstDate(reservation.updated_at)} 반납`
-                      : ""}
-                    {reservation.status === "returned" && reservation.admin_name
-                      ? ` · ${reservation.admin_name} 처리`
-                      : ""}
+                    {reservation.status === "reserved" ? "예약 신청" : "대여 신청"}{" "}
+                    {fmtKstDate(reservation.created_at)}
                   </span>
+                  <Show when={reservation.status === "returned"}>
+                    <span>반납 {fmtKstDate(reservation.updated_at)}</span>
+                    <Show when={reservation.admin_name}>
+                      <span>반납 처리 {reservation.admin_name}</span>
+                    </Show>
+                  </Show>
                   <Show when={reservation.due_at}>
                     <span class={reservation.is_overdue ? "text-danger" : ""}>
                       반납 예정 {fmtKstDate(reservation.due_at!)}
