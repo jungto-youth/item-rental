@@ -14,25 +14,28 @@ export function AppHeader() {
   const user = () => session.user();
   const route = () => location().pathname;
 
-  const navItems = (): NavItem[] => {
-    const current = user();
-    if (!current) return [];
-    const admin = current.role === "admin";
+  // 모든 역할이 쓰는 메뉴 — 모바일에서도 상단에 그대로 보인다.
+  const primaryNavItems = (): NavItem[] => {
+    if (!user()) return [];
     return [
       { href: "/", label: "물품 현황" },
       // 관리자도 회원과 같은 장바구니를 쓴다 — 대여는 역할과 무관하다.
       { href: "/cart", label: "장바구니" },
-      ...(admin
-        ? [
-            { href: "/admin/reservations", label: "대여 관리" },
-            { href: "/admin/members", label: "회원 관리" },
-            { href: "/admin/inquiries", label: "문의 관리" },
-          ]
-        : []),
       // 관리자도 내가 빌린 물품을 확인할 수 있어야 한다. 관리자 메뉴(대여 관리)와
       // 별개로 '대여 내역'을 항상 둔다 — 예전에는 관리자에게서 이 진입점이 사라져
       // 대여 내역에 들어갈 방법이 없었다 (BACKLOG B-02).
       { href: "/my/rentals", label: "대여 내역" },
+    ];
+  };
+
+  // 관리자 메뉴 — 데스크톱은 상단 내비, 모바일은 계정 메뉴에 모은다.
+  // 모바일 상단에서 가로 스크롤에 숨어 발견되지 않던 문제를 없앤다.
+  const adminNavItems = (): NavItem[] => {
+    if (user()?.role !== "admin") return [];
+    return [
+      { href: "/admin/reservations", label: "대여 관리" },
+      { href: "/admin/members", label: "회원 관리" },
+      { href: "/admin/inquiries", label: "문의 관리" },
     ];
   };
 
@@ -130,10 +133,19 @@ export function AppHeader() {
             aria-label="주 메뉴"
           >
             <Show when={user()}>
-              {navItems().map((item) => (
+              {primaryNavItems().map((item) => (
                 <a
                   href={item.href}
                   class={navLinkClass(item.href)}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              ))}
+              {adminNavItems().map((item) => (
+                <a
+                  href={item.href}
+                  class={`${navLinkClass(item.href)} max-lg:hidden`}
                   aria-current={isActive(item.href) ? "page" : undefined}
                 >
                   {item.label}
@@ -192,6 +204,24 @@ export function AppHeader() {
                 >
                   문의 내역
                 </a>
+                <Show when={adminNavItems().length > 0}>
+                  {/* 모바일 상단 내비에서 숨긴 관리자 메뉴를 여기서 노출한다. */}
+                  <div class="border-t border-line lg:hidden">
+                    <p class="m-0 px-4 pt-3 pb-1 text-12 font-semibold text-ink-2">
+                      관리
+                    </p>
+                    {adminNavItems().map((item) => (
+                      <a
+                        role="menuitem"
+                        href={item.href}
+                        class="block w-full p-4 text-left text-14 text-ink-1 no-underline hover:bg-surface-muted"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {item.label}
+                      </a>
+                    ))}
+                  </div>
+                </Show>
                 <button
                   type="button"
                   role="menuitem"

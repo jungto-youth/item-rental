@@ -1630,6 +1630,35 @@ try {
     await context.close();
   }
 
+  // 19) 모바일 관리자 메뉴는 상단 스크롤 대신 계정 메뉴에 모인다.
+  {
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await mobile.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(base);
+    const nav = page.getByRole("navigation", { name: "주 메뉴" });
+    assert.equal(await nav.getByRole("link", { name: "대여 관리" }).count(), 0);
+    await page.getByRole("button", { name: /계정 메뉴/ }).click();
+    await page.getByRole("menuitem", { name: "대여 관리" }).waitFor();
+    await mobile.close();
+
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const deskPage = await desktop.newPage();
+    await mockApi(deskPage, ADMIN);
+    await deskPage.goto(base);
+    await deskPage
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "대여 관리" })
+      .waitFor();
+    await deskPage.getByRole("button", { name: /계정 메뉴/ }).click();
+    assert.equal(
+      await deskPage.getByRole("menuitem", { name: "대여 관리" }).count(),
+      0,
+    );
+    await desktop.close();
+    console.log("PASS admin nav uses account menu on mobile");
+  }
+
   // 18) 주요 화면에 axe critical/serious 접근성 위반이 없다.
   {
     for (const [label, path, user, ready] of [
