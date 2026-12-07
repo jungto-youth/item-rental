@@ -16,6 +16,8 @@ type Props = {
   onRetry?: () => void;
   /** 페이지 제목 오른쪽 액션 — 내비게이션·보조 동작 */
   action?: JSX.Element;
+  /** 액션 묶음에 붙일 클래스 — 모바일에서 하단 바로 대체할 때 숨긴다 */
+  actionClass?: string;
   toolbar?: JSX.Element;
   /** 초기 로드 자리표시자 — 목록처럼 모양이 예측되는 화면은 스캘래톤을 넘긴다 */
   loadingContent?: JSX.Element;
@@ -54,6 +56,7 @@ export function AdminPage(props: Props) {
         title={props.title}
         subtitle={props.subtitle}
         action={props.action}
+        actionClass={props.actionClass}
       />
       <Show when={props.message}>
         <p

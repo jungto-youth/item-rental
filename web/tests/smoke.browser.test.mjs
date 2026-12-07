@@ -1587,6 +1587,33 @@ try {
     await context.close();
   }
 
+  // 16-6) 물품 등록 폼은 모바일에서 하단 저장 바를 쓴다.
+  {
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await mobile.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("items/new", base).href);
+    await page.locator("#item-form").waitFor();
+    const bar = page.locator(".mobile-save-bar");
+    await bar.waitFor();
+    const save = bar.getByRole("button", { name: "저장", exact: true });
+    const box = await save.boundingBox();
+    assert.ok(
+      box && box.y > 700 && box.y + box.height <= 844,
+      `저장 바 위치: ${JSON.stringify(box)}`,
+    );
+    await mobile.close();
+
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const deskPage = await desktop.newPage();
+    await mockApi(deskPage, ADMIN);
+    await deskPage.goto(new URL("items/new", base).href);
+    await deskPage.locator("#item-form").waitFor();
+    assert.equal(await deskPage.locator(".mobile-save-bar").isVisible(), false);
+    await desktop.close();
+    console.log("PASS mobile item form save bar");
+  }
+
   // 17-3) 카드의 담기 칩이 상단 헤더보다 위 레이어에 있지 않다.
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });

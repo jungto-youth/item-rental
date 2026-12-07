@@ -5,6 +5,8 @@ export function PageHeader(props: {
   title: string;
   subtitle?: string;
   action?: JSX.Element;
+  /** 액션 묶음에 붙일 클래스 — 모바일에서 하단 바로 대체할 때 숨긴다 */
+  actionClass?: string;
 }) {
   return (
     <div class="mb-6 block">
@@ -20,7 +22,7 @@ export function PageHeader(props: {
           </Show>
         </div>
         <Show when={props.action}>
-          <div class="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-1">
+          <div class={`flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-1 ${props.actionClass ?? ""}`}>
             {props.action}
           </div>
         </Show>

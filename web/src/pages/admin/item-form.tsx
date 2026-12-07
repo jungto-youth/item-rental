@@ -502,6 +502,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
           </Button>
         </Show>
       }
+      actionClass="max-lg:hidden"
       side
       sideContent={
         <>
@@ -526,7 +527,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
         </>
       }
     >
-      <div class="max-w-full">
+      <div class="max-w-full pb-[calc(80px+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <form id="item-form" class="flex flex-col gap-4" onSubmit={handleSave}>
           <Show when={error()}>
             <p class="m-0 rounded-card border border-danger bg-danger-soft px-4 py-2 text-fine leading-normal text-danger-strong" role="alert" tabindex="-1" ref={errorBanner}>
@@ -662,6 +663,30 @@ export default function AdminItemForm(props: { params: Record<string, string> })
               </Button>
             </section>
           </Show>
+
+          {/* 긴 폼에서 상단 저장 버튼이 스크롤 밖으로 사라진다 — 모바일은 하단에 고정한다. */}
+          <div class="mobile-save-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] lg:hidden">
+            <div class="mx-auto flex w-full max-w-layout items-center gap-2">
+              <Button
+                variant="secondary"
+                type="button"
+                class="flex-1"
+                onClick={() => void handleCancel()}
+              >
+                취소
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                form="item-form"
+                class="flex-1"
+                loading={saving()}
+                disabled={processingPhotos()}
+              >
+                저장
+              </Button>
+            </div>
+          </div>
         </form>
       </div>
     </AdminPage>
