@@ -1567,6 +1567,22 @@ try {
     await context.close();
   }
 
+  // 17-3) 카드의 담기 칩이 상단 헤더보다 위 레이어에 있지 않다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    const chip = page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" });
+    const headerZ = await page
+      .locator("header")
+      .evaluate((el) => Number(getComputedStyle(el).zIndex));
+    const chipZ = await chip.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    assert.ok(headerZ > chipZ, `header z=${headerZ}, chip z=${chipZ}`);
+    console.log("PASS header sits above cart chip");
+    await context.close();
+  }
+
   // 18) 주요 화면에 axe critical/serious 접근성 위반이 없다.
   {
     for (const [label, path, user, ready] of [

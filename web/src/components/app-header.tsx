@@ -100,7 +100,7 @@ export function AppHeader() {
     }`;
 
   return (
-    <header class="sticky top-0 z-10 h-14 border-b border-line bg-surface md:h-16">
+    <header class="sticky top-0 z-40 h-14 border-b border-line bg-surface md:h-16">
       <div class="mx-auto flex h-full w-full max-w-layout items-center gap-4 px-4 md:gap-6">
         <a
           href="/"
