@@ -811,24 +811,26 @@ try {
     await context.close();
   }
 
-  // 3-8) 모바일에서는 사라지는 우측 안내 대신 요약이 본문에 남는다.
+  // 3-8) 모바일에서는 별도 안내 요약을 두지 않는다.
   {
-    for (const [label, path, user, title] of [
-      ["대여 내역", "my/rentals", MEMBER, "반납 안내"],
-      ["문의 작성", "inquiries/new", MEMBER, "작성 안내"],
-      ["문의 상세", "inquiries/17", MEMBER, "답변 안내"],
+    for (const [label, path, ready] of [
+      ["대여 내역", "my/rentals", ".reservation-row"],
+      ["문의 작성", "inquiries/new", "form"],
+      ["문의 상세", "inquiries/17", ".inquiry-detail"],
     ]) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
-      await mockApi(page, user);
+      await mockApi(page, MEMBER);
       await page.goto(new URL(path, base).href);
-      const guide = page.locator(".mobile-guide");
-      await guide.waitFor();
-      const summary = (await guide.locator("summary").textContent()) ?? "";
-      assert.ok(summary.includes(title), `${label} 안내 제목: ${summary}`);
+      await page.locator(ready).first().waitFor();
+      assert.equal(
+        await page.locator(".mobile-guide").count(),
+        0,
+        `${label}에는 모바일 안내가 없어야 한다`,
+      );
       await context.close();
     }
-    console.log("PASS mobile guide on member screens");
+    console.log("PASS no mobile guide on member screens");
   }
 
   // 3-8-1) 홈은 모바일에서도 안내를 두지 않고 검색·목록에 집중한다.
@@ -1697,7 +1699,7 @@ try {
     await context.close();
   }
 
-  // 3-3-1) 모바일 장바구니: 담긴 물품이 있을 때만 안내와 하단 신청 바가 보인다.
+  // 3-3-1) 모바일 장바구니: 담긴 물품이 있으면 하단 신청 바가 보인다.
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
@@ -1707,7 +1709,7 @@ try {
     await page.getByRole("link", { name: "신청하기" }).click();
     await page.waitForURL(/\/cart$/);
     await page.locator(".cart-line").first().waitFor();
-    await page.locator(".mobile-guide", { hasText: "신청 안내" }).waitFor();
+    assert.equal(await page.locator(".mobile-guide").count(), 0);
     assert.equal(await page.locator(".mobile-checkout-bar").count(), 1);
     assert.equal(
       await page.locator(".mobile-checkout-bar").isVisible(),

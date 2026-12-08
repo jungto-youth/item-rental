@@ -22,7 +22,6 @@ import { Empty } from "../components/ui/empty";
 import { Input } from "../components/ui/input";
 import { Notice } from "../components/ui/notice";
 import { PageHeader } from "../components/ui/page-header";
-import { MobileGuide } from "../components/ui/mobile-guide";
 import { QuantityStepper } from "../components/ui/quantity-stepper";
 import { Skeleton } from "../components/ui/skeleton";
 import { ImageIcon } from "../components/icons";
@@ -415,16 +414,6 @@ export default function Cart() {
         title="장바구니"
         subtitle="담은 물품을 한 번에 신청합니다. 담은 시점이 아니라 신청할 때 재고를 확인합니다."
       />
-
-      <Show when={cart.count() > 0}>
-        <MobileGuide
-          title="신청 안내"
-          summary="재고는 신청할 때 확인합니다"
-        >
-          담아 둔 시점의 재고는 잡히지 않습니다. 품목마다 재고와 대기열을 다시
-          확인하므로 일부만 신청될 수 있고, 결과는 줄별로 표시됩니다.
-        </MobileGuide>
-      </Show>
 
       <Show when={!loading() && !allSucceeded() && cart.count() === 0}>
         <Empty
