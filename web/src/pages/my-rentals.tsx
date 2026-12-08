@@ -105,6 +105,8 @@ export default function MyRentals() {
           ? "대기열에서 빠지며, 나중에 다시 신청할 수 있습니다."
           : "취소하면 대여하지 않은 것으로 기록됩니다.",
         confirmLabel: waiting ? "예약 취소" : "대여 취소",
+        cancelLabel: "취소",
+        danger: true,
       }))
     )
       return;

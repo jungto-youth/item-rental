@@ -474,6 +474,29 @@ export default function Cart() {
               </div>
             </Show>
 
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <p class="m-0 text-fine font-semibold text-ink-1">
+                담은 물품 {cart.count()}종
+              </p>
+              <button
+                type="button"
+                class="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-card border-0 bg-transparent px-2 text-fine text-ink-2 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
+                onClick={() => {
+                  void confirmDialog("", {
+                    title: "장바구니를 비우시겠습니까?",
+                    description: "담은 물품이 모두 사라집니다.",
+                    confirmLabel: "모두 빼기",
+                    cancelLabel: "취소",
+                    danger: true,
+                  }).then((confirmed) => {
+                    if (confirmed) cart.clear();
+                  });
+                }}
+              >
+                담은 물품 모두 빼기
+              </button>
+            </div>
+
             <Show when={loading()} fallback={
               <ul class="flex flex-col gap-2" role="list">
                 <For each={cart.lines()}>
@@ -579,7 +602,7 @@ export default function Cart() {
                           </Show>
                           <button
                             type="button"
-                            class="cursor-pointer border-0 bg-transparent p-0 text-fine text-ink-2 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
+                            class="inline-flex min-h-10 cursor-pointer items-center rounded-card border-0 bg-transparent px-2 text-fine text-ink-2 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
                             onClick={() => cart.remove(line.itemId)}
                             aria-label={`${view().item?.name ?? "물품"} 장바구니에서 빼기`}
                           >
@@ -707,22 +730,6 @@ export default function Cart() {
                 </Button>
               </div>
             </div>
-
-            <button
-              type="button"
-              class="mt-4 w-full cursor-pointer border-0 bg-transparent p-0 text-left text-fine text-ink-2 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
-              onClick={() => {
-                void confirmDialog("", {
-                  title: "장바구니를 비우시겠습니까?",
-                  description: "담은 물품이 모두 사라집니다.",
-                  confirmLabel: "비우기",
-                }).then((confirmed) => {
-                  if (confirmed) cart.clear();
-                });
-              }}
-            >
-              장바구니 비우기
-            </button>
           </aside>
         </div>
       </Show>

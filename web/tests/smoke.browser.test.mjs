@@ -992,7 +992,7 @@ try {
     const ready = page.locator(".member", { hasText: "정리 회원" });
     await ready.getByRole("button", { name: "등록 정보 삭제", exact: true }).click();
     await page.getByText(/완료된 대여·관리 이력은 익명으로 보존/).waitFor();
-    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.getByRole("button", { name: "취소", exact: true }).click();
     await ready.getByRole("button", { name: "등록 정보 삭제", exact: true }).click();
     await page.getByRole("button", { name: "등록 정보 삭제", exact: true }).last().click();
     await ready.waitFor({ state: "detached" });
@@ -1886,6 +1886,95 @@ try {
       "문의 제목은 line-clamp-2여야 한다",
     );
     console.log("PASS inquiry title clamps at two lines");
+    await context.close();
+  }
+
+  // 20-1) 장바구니 전체 비우기는 묶음 신청 카드 밖에 있고, 확인 모달은 danger다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" }).click();
+    await page.getByRole("link", { name: "신청하기" }).click();
+    await page.waitForURL(/\/cart$/);
+    await page.locator(".cart-line").first().waitFor();
+    const clear = page.getByRole("button", { name: "담은 물품 모두 빼기" });
+    await clear.waitFor();
+    assert.equal(
+      await page
+        .locator('aside[aria-label="묶음 신청"]')
+        .getByRole("button", { name: /모두 빼기/ })
+        .count(),
+      0,
+    );
+    await clear.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "취소", exact: true }).waitFor();
+    assert.ok(
+      (await dialog
+        .getByRole("button", { name: "모두 빼기" })
+        .getAttribute("class"))
+        ?.includes("bg-danger"),
+      "비우기 확인은 danger 버튼이어야 한다",
+    );
+    console.log("PASS cart clear scope and danger confirm");
+    await context.close();
+  }
+
+  // 20-2) 장바구니 개별 빼기는 40px 터치 타깃을 갖는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" }).click();
+    await page.getByRole("link", { name: "신청하기" }).click();
+    await page.waitForURL(/\/cart$/);
+    await page.locator(".cart-line").first().waitFor();
+    const remove = page
+      .getByRole("button", { name: /장바구니에서 빼기/ })
+      .first();
+    const box = await remove.boundingBox();
+    assert.ok(box && box.height >= 40, `remove target ${box?.height}px`);
+    console.log("PASS cart remove touch target");
+    await context.close();
+  }
+
+  // 20-3) 대여 취소 확인 모달도 danger다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    const row = page
+      .locator(".reservation-row")
+      .filter({ hasText: "승인 대기" })
+      .first();
+    await row.waitFor();
+    await row.getByRole("button", { name: "신청 취소", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "취소", exact: true }).waitFor();
+    assert.ok(
+      (await dialog
+        .getByRole("button", { name: "대여 취소" })
+        .getAttribute("class"))
+        ?.includes("bg-danger"),
+      "취소 확인은 danger 버튼이어야 한다",
+    );
+    console.log("PASS rental cancel danger confirm");
+    await context.close();
+  }
+
+  // 20-4) 관리자 전체 선택 라벨이 현재 목록 범위임을 말한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("admin/reservations", base).href);
+    await page.locator(".reservation-row").first().waitFor();
+    await page.getByText("현재 목록 전체 선택", { exact: true }).waitFor();
+    console.log("PASS admin select-all label");
     await context.close();
   }
 

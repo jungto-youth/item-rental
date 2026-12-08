@@ -42,7 +42,7 @@ export function ConfirmHost() {
           footer={
             <>
               <Button variant="secondary" onClick={() => done(false)}>
-                {req().cancelLabel ?? "닫기"}
+                {req().cancelLabel ?? "취소"}
               </Button>
               <Button
                 variant={req().danger ? "danger-solid" : "primary"}

@@ -543,7 +543,7 @@ export default function AdminReservations() {
                   indeterminate={someSelected()}
                   onChange={toggleAllSelected}
                 />
-                전체 선택
+                현재 목록 전체 선택
               </label>
               <span class="text-fine text-ink-2">
                 {selectedRows().length > 0
