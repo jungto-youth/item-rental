@@ -1,7 +1,7 @@
-# 13 — 개발
+# 개발 환경
 
-Node 준비, 개발 서버 포트, 타입 검사·빌드 명령, 자주 만나는 문제와 해결. 테스트는
-[14 테스트](14-testing.md)를 본다.
+Node 준비, 개발 서버 포트, 타입 검사·빌드 명령, 자주 만나는 문제와 해결.
+테스트는 [테스트](testing.md)를 본다.
 
 ## 준비
 
@@ -15,7 +15,7 @@ npm run dev           # API(8787) + 웹 HMR(5173) 동시 실행 → http://local
 npm run dev:api       # API 서버만 → localhost:8787
 npm run dev:web:hmr   # 웹(SolidJS) 개발 서버만 → localhost:5173
 npm run dev:web       # 빌드 감시 → wrangler(8787)가 서빙하는 번들, 새로고침 필요
-npm run dev:lan       # 같은 API 서버를 0.0.0.0 에 → 폰/태블릿에서 실물 검증
+npm run dev:lan       # 로컬 전용 앱을 0.0.0.0:8787 에 띄운다 (폰/태블릿 검증)
 ```
 
 | 포트 | 무엇 | 비고 |
@@ -23,20 +23,35 @@ npm run dev:lan       # 같은 API 서버를 0.0.0.0 에 → 폰/태블릿에서
 | 5173 | Vite HMR — **개발 중에는 여기로 접속** | `/api`를 8787로 프록시 |
 | 8787 | `wrangler dev` — API + `web/dist` | 빌드 결과라 저장이 바로 반영되지 않음 |
 
-`npm run dev:lan`은 LAN 전용 플래그를 켠다. 이 플래그가 있어야 `/api/dev/login`이 동작해
-계정 없이 로컬 관리자 세션을 만들 수 있다. 공개 호스트나 일반 빌드에서는 플래그가 꺼져
-있어 해당 경로가 404로 막힌다.
+브라우저는 반드시 5173으로 접속한다. 8787은 빌드 산출물을 서빙하므로 저장이 즉시 반영되지
+않는다. 구글 로그인 콜백은 8787로 돌아오지만 세션 쿠키는 포트와 무관해서, 로그인 후
+5173으로 다시 이동하면 된다.
+
+## 로컬 테스트 로그인
+
+`npm run dev:lan`은 운영 진입점(`server/src/index.ts`) 대신 로컬 전용 앱
+(`server/dev/index.ts`)을 띄운다. 이 앱만 `/api/dev/login`을 마운트한다. 운영 빌드에는
+포함되지 않으며 `check:production`이 번들에 남아 있지 않은지 확인한다.
+
+- `DEV_LOGIN_CODE`(32~128자)가 `.dev.vars`에 있어야 한다. 없으면 503
+  `dev_login_not_configured`다.
+- `localhost`, `127.0.0.1`, 사설 IP(10.x·192.168.x·172.16~31.x)에서만 동작한다.
+  그 밖의 호스트는 404다.
+- 코드가 맞으면 로컬 관리자(`local-photo-test-admin`) 세션을 8시간 발급한다.
+  1분에 5회 실패하면 429로 잠근다.
+- `npm run dev:api`(=`wrangler dev`)에는 이 경로가 없다.
 
 ## 타입 검사 · 빌드
 
 ```bash
-npm run check              # tsc: web · server · tests · scripts
+npm run check              # tsc: web · server · tests · scripts + 디자인 토큰 검사
 npm run build              # 배포할 SolidJS 앱 빌드 → web/dist
 npm run check:production   # 개발용 로그인 경로가 번들에 없는지 확인
 npm run preview:web        # 빌드 결과 미리보기
 ```
 
-`npm run check`는 타입 검사만 한다. 테스트·빌드와 함께 돌리는 것이 CI와 같은 조건이다.
+`npm run check`는 타입 검사와 디자인 토큰 검사를 한다. 테스트·빌드와 함께 돌리는 것이
+CI와 같은 조건이다.
 
 ## 문서 운영
 
@@ -55,7 +70,7 @@ npm run preview:web        # 빌드 결과 미리보기
 - **포트가 이미 사용 중** — Vite는 `strictPort`라 5174로 밀리지 않고 바로 실패한다.
   점유한 프로세스를 정리한다.
 - **DB 스키마가 안 맞는다** — 로컬 D1에 `migrations-d1/`을 적용한다
-  ([16 데이터베이스 운영](16-database-operations.md)).
+  ([데이터베이스 운영](../operations/database.md)).
 - **`wrangler dev`가 "bindings that need to run remotely ... could not be authenticated"로
   죽는다** — AI 바인딩은 로컬 실행 중에도 원격 세션이 필요하다. 로그인 계정과 D1·R2 소유
   계정이 다르거나 `node_modules/.cache/wrangler/wrangler-account.json`에 옛 계정이 캐시돼
@@ -70,3 +85,9 @@ npm run preview:web        # 빌드 결과 미리보기
 
   프로필 디렉터리에서 한 번만 `XDG_CONFIG_HOME=... npx wrangler login` 하면 되고,
   옛 캐시는 `rm -rf node_modules/.cache/wrangler`로 지운다.
+
+## 관련 문서
+
+- [테스트](testing.md)
+- [데이터베이스 운영](../operations/database.md)
+- [배포와 설정](../operations/deployment.md)
