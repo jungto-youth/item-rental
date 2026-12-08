@@ -9,7 +9,7 @@ const DOC_ARTICLE_CLASS =
   "[&>p]:mt-4 [&>p]:text-ink-2 " +
   "[&>ul]:mt-4 [&>ul]:list-disc [&>ul]:pl-6 [&>ul>li]:text-ink-2 [&>ul>li+li]:mt-3 " +
   "[&_b]:font-semibold [&_b]:text-ink-1 " +
-  "[&_table]:w-full [&_table]:min-w-[420px] [&_table]:border-collapse [&_table]:text-fine [&_th]:border [&_th]:border-line [&_th]:bg-surface-muted [&_th]:p-2 [&_th]:text-left [&_th]:font-semibold [&_th]:text-ink-1 [&_td]:border [&_td]:border-line [&_td]:p-2 [&_td]:text-left [&_td]:text-ink-2";
+  "[&_table]:w-full [&_table]:border-collapse [&_table]:text-fine [&_th]:border [&_th]:border-line [&_th]:bg-surface-muted [&_th]:p-2 [&_th]:text-left [&_th]:font-semibold [&_th]:text-ink-1 [&_th]:break-words [&_td]:border [&_td]:border-line [&_td]:p-2 [&_td]:text-left [&_td]:text-ink-2 [&_td]:break-words";
 
 export function DocArticle(props: { label: string; children: JSX.Element }) {
   return (
@@ -25,9 +25,6 @@ export function DocTable(props: { children: JSX.Element }) {
       <div class="overflow-x-auto [scrollbar-width:thin]">
         <table>{props.children}</table>
       </div>
-      <p class="mt-2 text-fine text-ink-2 sm:hidden">
-        표는 좌우로 넘겨서 볼 수 있습니다.
-      </p>
     </div>
   );
 }

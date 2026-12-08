@@ -69,14 +69,39 @@ export function Shell() {
     void session.ensure();
   });
 
+  // 첫 화면은 브라우저 기본 위치를 두고, 화면 전환 때만 본문으로 포커스를 옮긴다.
+  let firstMatch = true;
+  createEffect(
+    () => match(),
+    (current) => {
+      if (!current) return;
+      if (firstMatch) {
+        firstMatch = false;
+        return;
+      }
+      queueMicrotask(() => {
+        document.getElementById("main")?.focus({ preventScroll: true });
+      });
+    },
+  );
+
   return (
     <div class="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-card focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-fine focus:text-ink-1 focus:shadow-menu"
+      >
+        본문으로 건너뛰기
+      </a>
+
       <Show when={!plain()}>
         <AppHeader />
       </Show>
 
       <main
-        class={`w-full flex-1 text-body ${
+        id="main"
+        tabindex="-1"
+        class={`w-full flex-1 text-body focus:outline-none ${
           plain()
             ? "max-w-none p-0"
             : `mx-auto max-w-layout p-4 ${mainBottomPad()}`

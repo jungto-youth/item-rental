@@ -243,7 +243,7 @@ export default function MyRentals() {
                                   badgeKind="pending"
                                   actions={
                                     <Button
-                                      variant="secondary"
+                                      variant="danger"
                                       loading={
                                         mine() &&
                                         processing()?.kind === "cancel"
@@ -282,7 +282,7 @@ export default function MyRentals() {
                                   badgeKind="reserved"
                                   actions={
                                     <Button
-                                      variant="secondary"
+                                      variant="danger"
                                       loading={
                                         mine() &&
                                         processing()?.kind === "cancel"

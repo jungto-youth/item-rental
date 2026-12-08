@@ -10,6 +10,7 @@ type NavItem = { href: string; label: string };
 export function AppHeader() {
   const [menuOpen, setMenuOpen] = createSignal(false);
   let root: HTMLDivElement | undefined;
+  let trigger: HTMLButtonElement | undefined;
 
   const user = () => session.user();
   const route = () => location().pathname;
@@ -85,7 +86,9 @@ export function AppHeader() {
       if (root && !event.composedPath().includes(root)) setMenuOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key !== "Escape" || !menuOpen()) return;
+      setMenuOpen(false);
+      trigger?.focus();
     };
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -157,6 +160,7 @@ export function AppHeader() {
           <div class="relative ml-auto shrink-0" ref={root}>
             <button
               type="button"
+              ref={trigger}
               class="flex h-10 cursor-pointer items-center gap-2 rounded-pill text-body text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
               aria-haspopup="menu"
               aria-expanded={menuOpen() ? "true" : "false"}
@@ -173,7 +177,7 @@ export function AppHeader() {
               <span class="max-w-[140px] truncate text-body text-ink-2 max-md:hidden">
                 {accountLabel()}
               </span>
-              <ChevronDownIcon class="hidden size-4 shrink-0 text-ink-2 sm:block" />
+              <ChevronDownIcon class="size-4 shrink-0 text-ink-2" />
             </button>
             <Show when={menuOpen()}>
               <div

@@ -618,7 +618,6 @@ export default function AdminReservations() {
                     reservation.status === "pending" ||
                     reservation.status === "reserved"
                   }
-                  inlineActions
                   actions={
                     <>
                       <Show

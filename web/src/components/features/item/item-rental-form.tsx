@@ -154,7 +154,7 @@ export function ItemRentalForm(props: {
               '{props.item.name}'{" "}
               {[
                 result()?.now ? `지금 대여 ${result()!.now}개` : "",
-                result()?.wait ? `반납 대기 예약 ${result()!.wait}개` : "",
+                result()?.wait ? `예약 대기 ${result()!.wait}개` : "",
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -244,7 +244,7 @@ export function ItemRentalForm(props: {
                     </span>
                     <Show when={waitQty() > 0}>
                       <span>
-                        반납 대기 예약{" "}
+                        예약 대기{" "}
                         <b class="font-semibold text-ink-1">{waitQty()}개</b>
                       </span>
                     </Show>
@@ -270,7 +270,11 @@ export function ItemRentalForm(props: {
                     value={memo()}
                     onInput={setMemo}
                     required
+                    maxlength={500}
                   />
+                  <p class="mt-1 m-0 text-right text-fine leading-normal text-ink-2 tabular-nums">
+                    {memo().length}/500
+                  </p>
 
                   <Show when={message()}>
                     <p

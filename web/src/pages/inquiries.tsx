@@ -136,7 +136,7 @@ export default function Inquiries() {
                         <div class="flex min-w-0 flex-wrap items-center gap-2">
                           <Badge kind={inquiry.status} />
                           <p
-                            class="m-0 min-w-0 flex-1 truncate text-body font-semibold text-ink-1"
+                            class="m-0 min-w-0 flex-1 line-clamp-2 text-body font-semibold text-ink-1"
                             title={inquiry.title}
                           >
                             {inquiry.title}

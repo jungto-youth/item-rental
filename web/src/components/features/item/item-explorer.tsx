@@ -399,7 +399,7 @@ export function ItemExplorer(props: {
   );
 
   const renderSkeleton = () => (
-    <div class="mb-6 grid grid-cols-2 gap-2 max-sm:mb-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5" role="status" aria-label="물품 목록을 불러오는 중">
+    <div class="mb-6 grid grid-cols-2 gap-2 max-sm:mb-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4" role="status" aria-label="물품 목록을 불러오는 중">
       <For each={Array.from({ length: 5 })}>
         {() => (
           <div class="overflow-hidden rounded-card border border-line bg-surface max-sm:[&:nth-child(n+4)]:hidden md:max-xl:[&:nth-child(n+5)]:hidden" aria-hidden="true">
@@ -417,7 +417,7 @@ export function ItemExplorer(props: {
 
   const renderGrid = (list: () => Item[], more: () => boolean) => (
     <>
-      <div class="mb-6 grid grid-cols-2 gap-2 max-sm:mb-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5" role="list">
+      <div class="mb-6 grid grid-cols-2 gap-2 max-sm:mb-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4" role="list">
         <For each={list()}>
           {(item) => (
             <div role="listitem">

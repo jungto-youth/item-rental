@@ -7,7 +7,6 @@ type Props = {
   title: string;
   badgeKind?: string;
   active?: boolean;
-  inlineActions?: boolean;
   /** 제목 앞에 붙는 요소 — 관리자 목록의 선택 체크박스 등 */
   leading?: JSX.Element;
   actions?: JSX.Element;
@@ -23,9 +22,7 @@ export function ReservationRow(props: Props) {
         }`}
       >
         <div
-          class={`flex items-center gap-3 ${
-            props.inlineActions ? "max-sm:flex-nowrap" : "max-sm:flex-wrap"
-          }`}
+          class="flex items-center gap-3 max-sm:flex-wrap"
         >
           <Show when={props.leading}>
             <span class="flex shrink-0 items-center">{props.leading}</span>
@@ -38,11 +35,7 @@ export function ReservationRow(props: Props) {
           </Show>
           <Show when={props.actions}>
             <span
-              class={`ml-auto flex shrink-0 items-center gap-2 ${
-                props.inlineActions
-                  ? "max-sm:w-auto max-sm:[&>span]:flex-none"
-                  : "max-sm:w-full max-sm:[&>span]:flex-1"
-              }`}
+              class="ml-auto flex shrink-0 items-center gap-2 max-sm:w-full max-sm:[&>span]:flex-1"
             >
               {props.actions}
             </span>
@@ -70,7 +63,7 @@ export function ReservationListSkeleton(props: { label?: string; rows?: number }
         {() => (
           <div class="reservation-row block min-w-0" aria-hidden="true">
             <div class="box-border rounded-card border border-line bg-surface px-4 py-3">
-              <div class="flex items-center gap-3 max-sm:flex-nowrap">
+              <div class="flex items-center gap-3 max-sm:flex-wrap">
                 <Skeleton class="h-4 w-2/5 rounded" />
                 <Skeleton tone="muted" class="h-6 w-16 shrink-0 rounded-pill" />
                 <Skeleton

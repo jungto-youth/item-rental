@@ -667,6 +667,12 @@ try {
     const page = await context.newPage();
     await mockApi(page, MEMBER);
     await page.goto(new URL("items/101", base).href);
+    await page.getByLabel("메모 *").waitFor();
+    assert.equal(await page.getByText("0/500", { exact: true }).count(), 1);
+    assert.equal(
+      await page.getByLabel("메모 *").getAttribute("maxlength"),
+      "500",
+    );
     await page.getByLabel("메모 *").fill("청년 모임용");
     await page.getByRole("button", { name: "대여하기", exact: true }).click();
     await page.getByText("대여를 신청했습니다", { exact: true }).waitFor();
@@ -682,7 +688,10 @@ try {
     await page.goto(new URL("items/104", base).href);
     await page.getByText(/지금 대여 신청\s*0개/).waitFor();
     await page.getByRole("button", { name: "수량 증가" }).click();
-    await page.getByText(/반납 대기 예약\s*2개/).waitFor();
+    await page
+      .getByText(/예약 대기\s*2개/)
+      .filter({ visible: true })
+      .waitFor();
     await page.getByLabel("메모 *").fill("행사용");
     await page.getByRole("button", { name: "예약하기", exact: true }).click();
     await page.getByText("예약을 접수했습니다", { exact: true }).waitFor();
@@ -806,7 +815,6 @@ try {
   {
     for (const [label, path, user, title] of [
       ["대여 내역", "my/rentals", MEMBER, "반납 안내"],
-      ["장바구니", "cart", MEMBER, "신청 안내"],
       ["문의 작성", "inquiries/new", MEMBER, "작성 안내"],
       ["문의 상세", "inquiries/17", MEMBER, "답변 안내"],
     ]) {
@@ -1686,6 +1694,198 @@ try {
     assert.equal(await page.locator(".mobile-guide").count(), 0);
 
     console.log("PASS no admin-only mobile guide");
+    await context.close();
+  }
+
+  // 3-3-1) 모바일 장바구니: 담긴 물품이 있을 때만 안내와 하단 신청 바가 보인다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.getByRole("button", { name: "4인용 텐트 장바구니에 담기" }).click();
+    await page.getByRole("link", { name: "신청하기" }).click();
+    await page.waitForURL(/\/cart$/);
+    await page.locator(".cart-line").first().waitFor();
+    await page.locator(".mobile-guide", { hasText: "신청 안내" }).waitFor();
+    assert.equal(await page.locator(".mobile-checkout-bar").count(), 1);
+    assert.equal(
+      await page.locator(".mobile-checkout-bar").isVisible(),
+      true,
+    );
+    assert.equal(
+      await page.getByLabel("메모 *").getAttribute("maxlength"),
+      "500",
+    );
+    await page
+      .locator(".mobile-checkout-bar")
+      .getByRole("button", { name: "대여 신청" })
+      .click();
+    assert.equal(
+      await page
+        .getByLabel("메모 *")
+        .evaluate((el) => el === document.activeElement),
+      true,
+    );
+    await page.getByLabel("메모 *").fill("모바일 신청");
+    await page
+      .locator(".mobile-checkout-bar")
+      .getByRole("button", { name: "대여 신청" })
+      .click();
+    await page.getByText("1종을 신청했습니다", { exact: true }).waitFor();
+    console.log("PASS mobile cart checkout bar");
+    await context.close();
+  }
+
+  // 3-3-2) 빈 장바구니에는 신청 안내와 하단 신청 바가 없다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("cart", base).href);
+    await page.locator(".page-cart").waitFor();
+    assert.equal(await page.locator(".mobile-guide").count(), 0);
+    assert.equal(await page.locator(".mobile-checkout-bar").count(), 0);
+    console.log("PASS empty cart has no guide or checkout bar");
+    await context.close();
+  }
+
+  // 19-1) 스킵 링크와 화면 전환 포커스.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.locator(".item-card").first().waitFor();
+    const skip = page.getByRole("link", { name: "본문으로 건너뛰기" });
+    assert.equal(await skip.count(), 1);
+    await page.keyboard.press("Tab");
+    assert.equal(await skip.isVisible(), true);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "main");
+    await page
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "대여 내역" })
+      .click();
+    await page.locator("h1", { hasText: "대여 내역" }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === "main");
+    console.log("PASS skip link and route focus");
+    await context.close();
+  }
+
+  // 19-2) 390px 개인정보 처리방침 표가 내부 가로 스크롤 없이 읽힌다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("policy/privacy", base).href);
+    await page.locator("article").waitFor();
+    const scroller = page.locator("article .overflow-x-auto").last();
+    const overflow = await scroller.evaluate(
+      (el) => el.scrollWidth - el.clientWidth,
+    );
+    assert.ok(overflow <= 1, `policy table overflow ${overflow}px`);
+    console.log("PASS policy table fits mobile");
+    await context.close();
+  }
+
+  // 19-3) 모바일 계정 메뉴: 화살표가 보이고 Esc로 닫으면 트리거로 포커스가 돌아온다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(base);
+    await page.locator(".item-card").first().waitFor();
+    const trigger = page.getByRole("button", { name: /계정 메뉴/ });
+    assert.equal(await trigger.locator("svg").first().isVisible(), true);
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "로그아웃" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("menuitem", { name: "로그아웃" })
+      .waitFor({ state: "detached" });
+    assert.equal(
+      await page.evaluate(() =>
+        document.activeElement
+          ?.getAttribute("aria-label")
+          ?.startsWith("계정 메뉴"),
+      ),
+      true,
+    );
+    console.log("PASS mobile account menu");
+    await context.close();
+  }
+
+  // 19-4) 390px 관리자 대여 행: 액션이 있어도 물품명이 잘리지 않는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("admin/reservations", base).href);
+    await page.locator(".reservation-row").first().waitFor();
+    const row = page
+      .locator(".reservation-row")
+      .filter({ hasText: "승인 대기" })
+      .filter({ hasText: "4인용 텐트" })
+      .first();
+    const title = row.locator("span.truncate").first();
+    const clipped = await title.evaluate(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    );
+    assert.equal(clipped, false);
+    console.log("PASS admin mobile row title");
+    await context.close();
+  }
+
+  // 19-5) 1024px 홈: 사이드 패널과 함께 있어도 카드가 너무 작지 않다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.locator(".item-card").first().waitFor();
+    const width = await page
+      .locator(".item-card")
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(width >= 190, `card width ${width}px`);
+    console.log("PASS tablet card width");
+    await context.close();
+  }
+
+  // 19-6) 취소 액션은 대여 중·신청·예약 모두 같은 위험 색을 쓴다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    await page.locator(".reservation-row").first().waitFor();
+    const row = page
+      .locator(".reservation-row")
+      .filter({ hasText: "승인 대기" })
+      .first();
+    const cancel = row.getByRole("button", { name: "신청 취소", exact: true });
+    assert.ok(
+      (await cancel.getAttribute("class"))?.includes("text-danger"),
+      "신청 취소는 danger 스타일이어야 한다",
+    );
+    console.log("PASS cancel action uses danger style");
+    await context.close();
+  }
+
+  // 19-7) 문의 목록 제목은 모바일에서 두 줄까지 보인다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("inquiries", base).href);
+    await page.locator(".inquiry-row").first().waitFor();
+    const title = page.locator(".inquiry-row p").first();
+    assert.ok(
+      (await title.getAttribute("class"))?.includes("line-clamp-2"),
+      "문의 제목은 line-clamp-2여야 한다",
+    );
+    console.log("PASS inquiry title clamps at two lines");
     await context.close();
   }
 

@@ -95,6 +95,18 @@ export default function Cart() {
   let loadGen = 0;
   // 첫 목록을 그린 뒤에는 빼기·부분 성공 같은 변화에 스켈레톤을 다시 보이지 않는다.
   let renderedOnce = false;
+  // 모바일 하단 바에서 제출했을 때만 오류 위치로 스크롤한다.
+  let fromMobileBar = false;
+
+  const revealCheckout = () => {
+    const form = document.getElementById("cart-checkout");
+    if (!form) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.scrollIntoView({
+      block: "center",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
 
   const load = async (quiet = false) => {
     const gen = ++loadGen;
@@ -228,6 +240,8 @@ export default function Cart() {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (submitting()) return;
+    const fromBar = fromMobileBar;
+    fromMobileBar = false;
 
     setMessage("");
     setResult(null);
@@ -235,14 +249,17 @@ export default function Cart() {
     const targets = validLines();
     if (targets.length === 0) {
       setMessage("신청할 수 있는 물품이 없습니다 — 품목을 확인해 주세요.");
+      if (fromBar) revealCheckout();
       return;
     }
     if (!memo().trim()) {
       setMessage("메모를 입력해 주세요.");
+      if (fromBar) revealCheckout();
       return;
     }
     if (needsDueDate() && !isDueDateInRange(dueDate())) {
       setMessage("반납 예정일을 내일부터 30일 이내로 선택해 주세요.");
+      if (fromBar) revealCheckout();
       return;
     }
 
@@ -312,6 +329,7 @@ export default function Cart() {
       }
     } catch (error) {
       setMessage(submitErrorText(error));
+      if (fromBar) revealCheckout();
     } finally {
       setSubmitting(false);
     }
@@ -342,7 +360,7 @@ export default function Cart() {
         <p class="mt-2 text-fine leading-normal text-ink-2">
           {[
             summary().now > 0 ? `지금 대여 ${summary().now}개` : "",
-            summary().wait > 0 ? `반납 대기 예약 ${summary().wait}개` : "",
+            summary().wait > 0 ? `예약 대기 ${summary().wait}개` : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -386,19 +404,27 @@ export default function Cart() {
   );
 
   return (
-    <div class="page-cart block">
+    <div
+      class={`page-cart block ${
+        cart.count() > 0 && !allSucceeded()
+          ? "pb-[calc(80px+env(safe-area-inset-bottom,0px))] lg:pb-0"
+          : ""
+      }`}
+    >
       <PageHeader
         title="장바구니"
         subtitle="담은 물품을 한 번에 신청합니다. 담은 시점이 아니라 신청할 때 재고를 확인합니다."
       />
 
-      <MobileGuide
-        title="신청 안내"
-        summary="재고는 신청할 때 확인합니다"
-      >
-        담아 둔 시점의 재고는 잡히지 않습니다. 품목마다 재고와 대기열을 다시
-        확인하므로 일부만 신청될 수 있고, 결과는 줄별로 표시됩니다.
-      </MobileGuide>
+      <Show when={cart.count() > 0}>
+        <MobileGuide
+          title="신청 안내"
+          summary="재고는 신청할 때 확인합니다"
+        >
+          담아 둔 시점의 재고는 잡히지 않습니다. 품목마다 재고와 대기열을 다시
+          확인하므로 일부만 신청될 수 있고, 결과는 줄별로 표시됩니다.
+        </MobileGuide>
+      </Show>
 
       <Show when={!loading() && !allSucceeded() && cart.count() === 0}>
         <Empty
@@ -588,7 +614,7 @@ export default function Cart() {
               </Show>
             </p>
 
-            <form onSubmit={submit}>
+            <form id="cart-checkout" onSubmit={submit}>
               <Show when={needsDueDate()}>
                 <RentalPeriodPicker
                   class="mt-4"
@@ -611,10 +637,12 @@ export default function Cart() {
                 value={memo()}
                 onInput={setMemo}
                 required
+                maxlength={500}
               />
-              <p class="mt-1 text-fine leading-normal text-ink-2">
-                모든 물품에 공통으로 남습니다
-              </p>
+              <div class="mt-1 flex items-start justify-between gap-3 text-fine leading-normal text-ink-2">
+                <p class="m-0">모든 물품에 공통으로 남습니다</p>
+                <span class="shrink-0 tabular-nums">{memo().length}/500</span>
+              </div>
 
               <Show when={message()}>
                 <p
@@ -626,7 +654,7 @@ export default function Cart() {
               </Show>
 
               <Button
-                class="mt-6 w-full"
+                class="mt-6 w-full max-lg:hidden"
                 variant="primary"
                 type="submit"
                 loading={submitting()}
@@ -644,6 +672,41 @@ export default function Cart() {
                   : "신청 후 관리자가 승인하면 대여가 시작됩니다."}
               </p>
             </form>
+
+            {/* 모바일에서는 목록이 길어져도 신청 버튼이 화면 아래에 남는다. */}
+            <div class="mobile-checkout-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] lg:hidden">
+              <div class="mx-auto flex w-full max-w-layout items-center gap-3">
+                <p class="m-0 min-w-0 flex-1 text-fine leading-normal text-ink-2">
+                  {validLines().length}종 · 지금 대여{" "}
+                  <b class="font-semibold text-ink-1 tabular-nums">
+                    {totals().now}개
+                  </b>
+                  <Show when={totals().wait > 0}>
+                    {" · 예약 대기 "}
+                    <b class="font-semibold text-ink-1 tabular-nums">
+                      {totals().wait}개
+                    </b>
+                  </Show>
+                </p>
+                <Button
+                  class="w-36 shrink-0"
+                  variant="primary"
+                  type="submit"
+                  form="cart-checkout"
+                  loading={submitting()}
+                  disabled={loading() || validLines().length === 0}
+                  onClick={() => {
+                    fromMobileBar = true;
+                  }}
+                >
+                  {totals().now === 0 && totals().wait > 0
+                    ? "예약 신청"
+                    : totals().wait > 0
+                      ? "대여 신청 + 예약"
+                      : "대여 신청"}
+                </Button>
+              </div>
+            </div>
 
             <button
               type="button"
