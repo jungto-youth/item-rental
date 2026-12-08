@@ -805,7 +805,6 @@ try {
   // 3-8) 모바일에서는 사라지는 우측 안내 대신 요약이 본문에 남는다.
   {
     for (const [label, path, user, title] of [
-      ["홈", "/", MEMBER, "대여 안내"],
       ["대여 내역", "my/rentals", MEMBER, "반납 안내"],
       ["장바구니", "cart", MEMBER, "신청 안내"],
       ["문의 작성", "inquiries/new", MEMBER, "작성 안내"],
@@ -822,6 +821,18 @@ try {
       await context.close();
     }
     console.log("PASS mobile guide on member screens");
+  }
+
+  // 3-8-1) 홈은 모바일에서도 안내를 두지 않고 검색·목록에 집중한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    await page.locator(".item-card").first().waitFor();
+    assert.equal(await page.locator(".mobile-guide").count(), 0);
+    console.log("PASS mobile home has no guide");
+    await context.close();
   }
 
   // 3-9) 데스크톱에서는 안내 요약을 쓰지 않는다 (우측 패널이 있으므로).
@@ -1667,12 +1678,8 @@ try {
 
     await page.goto(base);
     await page.locator(".item-card").first().waitFor();
-    assert.equal(
-      await page.locator(".mobile-guide", { hasText: "관리자 안내" }).count(),
-      0,
-    );
-    // 관리자도 빌릴 수 있으므로 공통 대여 안내는 남는다.
-    await page.locator(".mobile-guide", { hasText: "대여 안내" }).waitFor();
+    // 홈은 역할과 무관하게 모바일 안내를 두지 않는다.
+    assert.equal(await page.locator(".mobile-guide").count(), 0);
 
     await page.goto(new URL("admin/reservations", base).href);
     await page.locator(".reservation-row").first().waitFor();
