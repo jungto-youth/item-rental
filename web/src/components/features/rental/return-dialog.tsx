@@ -6,6 +6,7 @@ import {
   untrack,
 } from "solid-js";
 import { api, ApiError } from "../../../api/client";
+import { errorText } from "../../../api/error-text";
 import type { ReservationPhoto } from "../../../types";
 import { MAX_RETURN_PHOTOS } from "../../../../../shared/photo-limits";
 import { processPhoto } from "../../../utils/photo";
@@ -120,7 +121,7 @@ export function ReturnDialog(props: {
           } catch (err) {
             if (gen !== generation) return;
             setError(
-              err instanceof Error ? err.message : "이미지 처리에 실패했습니다",
+              errorText(err, "이미지 처리에 실패했습니다"),
             );
           }
         }
@@ -151,7 +152,7 @@ export function ReturnDialog(props: {
         setPhotos((prev) => prev.filter((photo) => photo.id !== key));
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "사진을 삭제하지 못했습니다",
+          errorText(err, "사진을 삭제하지 못했습니다"),
         );
       } finally {
         setPhotoBusy(false);
@@ -185,9 +186,7 @@ export function ReturnDialog(props: {
         setStaged((prev) => prev.filter((photo) => photo.key !== entry.key));
       } catch (err) {
         setError(
-          err instanceof Error
-            ? `사진 업로드에 실패했습니다: ${err.message}`
-            : "사진 업로드에 실패했습니다",
+          errorText(err, "사진 업로드에 실패했습니다"),
         );
         setUploadFailed(true);
         return false;
@@ -227,7 +226,7 @@ export function ReturnDialog(props: {
         });
         return;
       }
-      setError(err instanceof Error ? err.message : "반납 처리에 실패했습니다");
+      setError(errorText(err, "반납 처리에 실패했습니다"));
     } finally {
       setReturning(false);
     }

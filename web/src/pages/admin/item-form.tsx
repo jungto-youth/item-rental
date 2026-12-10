@@ -6,6 +6,7 @@ import {
   untrack,
 } from "solid-js";
 import { api } from "../../api/client";
+import { errorText } from "../../api/error-text";
 import { navigate } from "../../router";
 import { confirmDialog } from "../../utils/confirm";
 import { getCategories, resolveCategoryIds } from "../../utils/categories";
@@ -162,7 +163,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
       if (gen !== loadGen) return;
       setLoading(false);
       setLoadError(
-        err instanceof Error ? err.message : "물품 정보를 불러오지 못했습니다",
+        errorText(err, "물품 정보를 불러오지 못했습니다"),
       );
     }
   };
@@ -261,7 +262,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
           ]);
         } catch (err) {
           if (generation !== photoGeneration) return;
-          setError(err instanceof Error ? err.message : "이미지 처리 실패");
+          setError(errorText(err, "이미지 처리 실패"));
         }
       }
     } finally {
@@ -370,11 +371,10 @@ export default function AdminItemForm(props: { params: Record<string, string> })
       navigate(`/items/${id}`);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : isCreate()
-            ? "물품 등록에 실패했습니다"
-            : "수정 저장에 실패했습니다",
+        errorText(
+          err,
+          isCreate() ? "물품 등록에 실패했습니다" : "수정 저장에 실패했습니다",
+        ),
       );
     } finally {
       setSaving(false);
@@ -396,7 +396,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
       baseline = "";
       navigate("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "삭제 실패");
+      setError(errorText(err, "삭제 실패"));
     }
   };
 

@@ -7,6 +7,7 @@ import {
   onSettled,
 } from "solid-js";
 import { api, ApiError } from "../api/client";
+import { errorText } from "../api/error-text";
 import { cart, type CartLine } from "../context/cart";
 import { session } from "../context/session";
 import { navigate } from "../router";
@@ -78,7 +79,7 @@ function submitErrorText(error: unknown): string {
       return "반납 예정일을 내일부터 30일 이내로 선택해 주세요.";
     }
   }
-  return error instanceof Error ? error.message : "신청에 실패했습니다.";
+  return errorText(error, "신청에 실패했습니다.");
 }
 
 export default function Cart() {

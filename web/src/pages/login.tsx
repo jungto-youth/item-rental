@@ -1,5 +1,6 @@
 import { Show, createSignal, onSettled } from "solid-js";
 import { api } from "../api/client";
+import { errorText } from "../api/error-text";
 import { BrandLogo } from "../components/brand-logo";
 import { Button } from "../components/ui/button";
 import { APP_NAME } from "../brand";
@@ -70,7 +71,7 @@ export default function Login() {
       if (!url) throw new Error("로그인 URL을 받지 못했습니다");
       window.location.assign(url);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "로그인에 실패했습니다");
+      setMessage(errorText(err, "로그인에 실패했습니다"));
       setBusy(false);
     }
   };
@@ -88,7 +89,7 @@ export default function Login() {
       setDevelopmentCode("");
       window.location.assign(nextPath);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "테스트 로그인에 실패했습니다");
+      setMessage(errorText(err, "테스트 로그인에 실패했습니다"));
       setBusy(false);
     }
   };

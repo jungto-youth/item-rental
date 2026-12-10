@@ -54,6 +54,8 @@ server/scripts/         — 시드·시트 반영 SQL 생성기, 로컬 개발 �
   (`ItemListResponse`·`ItemSearchResponse`)도 같은 파일이 소유한다.
 - **웹은 `web/src/api/client.ts`를 통해서만 서버를 호출한다.** 페이지가 `fetch`를 직접
   쓰지 않는다.
+- **오류 문구는 `web/src/api/error-text.ts`가 소유한다.** 알려진 기계용 코드는 한국어로,
+  알 수 없는 5xx는 일반 안내로 바꾼다. `API 500 — internal` 같은 문자열을 화면에 쓰지 않는다.
 - **권한은 매 요청 다시 확인한다.** `requireAuth`는 JWT를 검증한 뒤 `members`를 조회해
   최신 역할·탈퇴·허용 여부를 반영한다. 로그인 때만 검사하면 허용 목록에서 지운 계정이
   남은 세션으로 계속 들어온다. 웹 라우터 가드는 캐시된 세션으로 화면을 먼저 그리고,

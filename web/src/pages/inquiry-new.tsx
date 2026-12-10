@@ -1,5 +1,6 @@
 import { Show, createSignal, onSettled } from "solid-js";
 import { api, ApiError } from "../api/client";
+import { errorText } from "../api/error-text";
 import type { Item } from "../types";
 import { navigate } from "../router";
 import { Button } from "../components/ui/button";
@@ -100,9 +101,7 @@ export default function InquiryNew() {
         setMessage("물품 연결이 만료되었습니다. 일반 문의로 다시 접수해 주세요.");
       } else {
         setMessage(
-          err instanceof Error
-            ? err.message
-            : "문의를 저장하지 못했습니다 — 잠시 후 다시 시도해 주세요",
+          errorText(err, "문의를 저장하지 못했습니다 — 잠시 후 다시 시도해 주세요"),
         );
       }
     } finally {

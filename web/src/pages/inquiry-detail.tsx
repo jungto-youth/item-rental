@@ -1,5 +1,6 @@
 import { Show, createEffect, createSignal } from "solid-js";
 import { api, ApiError } from "../api/client";
+import { errorText } from "../api/error-text";
 import type { Inquiry } from "../types";
 import { navigate } from "../router";
 import { fmtKstDate } from "../utils/date";
@@ -35,7 +36,7 @@ export default function InquiryDetail(props: { params: Record<string, string> })
       } else {
         setNotFound(false);
         setError(
-          err instanceof Error ? err.message : "문의를 불러오지 못했습니다",
+          errorText(err, "문의를 불러오지 못했습니다"),
         );
       }
     } finally {

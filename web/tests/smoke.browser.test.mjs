@@ -814,6 +814,23 @@ try {
     await context.close();
   }
 
+  // 1-11) 서버 5xx 가 기계용 코드(API 500 — internal)로 화면에 새지 않는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.route("**/api/items**", (route) =>
+      route.fulfill({ status: 500, json: { error: "internal" } }),
+    );
+    await page.goto(base);
+    await page.getByText(/서버에 문제가 생겼습니다/).waitFor();
+    const text = await page.locator("main").innerText();
+    assert.ok(!text.includes("API 500"), "기계용 상태 코드가 보이면 안 된다");
+    assert.ok(!text.includes("internal"), "내부 오류 코드가 보이면 안 된다");
+    console.log("PASS server error copy has no machine codes");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({

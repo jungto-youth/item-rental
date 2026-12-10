@@ -1,5 +1,6 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
 import { api } from "../api/client";
+import { errorText } from "../api/error-text";
 import { session } from "../context/session";
 import { navigate } from "../router";
 import type { MyReservation } from "../types";
@@ -40,7 +41,7 @@ export default function MyRentals() {
       setReservations(res.reservations);
     } catch (err) {
       setMessage(
-        err instanceof Error ? err.message : "대여 내역을 불러오지 못했습니다",
+        errorText(err, "대여 내역을 불러오지 못했습니다"),
       );
       setMessageTone("error");
     }
@@ -72,7 +73,7 @@ export default function MyRentals() {
       setMessageTone("success");
       await loadReservations();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "취소하지 못했습니다");
+      setMessage(errorText(err, "취소하지 못했습니다"));
       setMessageTone("error");
     } finally {
       setProcessing(null);

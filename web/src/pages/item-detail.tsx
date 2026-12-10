@@ -6,6 +6,7 @@ import {
   onSettled,
 } from "solid-js";
 import { api } from "../api/client";
+import { errorText } from "../api/error-text";
 import { session, type SessionUser } from "../context/session";
 import { navigate } from "../router";
 import type { Item } from "../types";
@@ -72,7 +73,7 @@ export default function ItemDetail(props: { params: Record<string, string> }) {
       if (gen !== loadGen) return;
       if (!quiet) {
         setError(
-          err instanceof Error ? err.message : "물품 정보를 불러오지 못했습니다",
+          errorText(err, "물품 정보를 불러오지 못했습니다"),
         );
       }
     } finally {

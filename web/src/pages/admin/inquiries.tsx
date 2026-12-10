@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import { api, ApiError } from "../../api/client";
+import { errorText } from "../../api/error-text";
 import type { AdminInquiry } from "../../types";
 import { fmtKstDate } from "../../utils/date";
 import { AdminPage } from "../../components/admin/admin-page";
@@ -44,7 +45,7 @@ export default function AdminInquiries() {
       setInquiries(res.inquiries);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "문의 목록을 불러오지 못했습니다",
+        errorText(err, "문의 목록을 불러오지 못했습니다"),
       );
     } finally {
       setLoading(false);
@@ -128,11 +129,7 @@ export default function AdminInquiries() {
       setDraft(updated?.answer ?? answer);
     } catch (err) {
       setMessage(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "답변을 저장하지 못했습니다",
+        errorText(err, "답변을 저장하지 못했습니다"),
       );
       setMessageTone("error");
       await load();

@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import { api, ApiError } from "../../api/client";
+import { errorText } from "../../api/error-text";
 import { syncScrollKey } from "../../router";
 import type { AdminReservation, ReservationStatus } from "../../types";
 import { fmtKstDate } from "../../utils/date";
@@ -83,7 +84,7 @@ export default function AdminReservations() {
       });
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "대여 목록을 불러오지 못했습니다",
+        errorText(err, "대여 목록을 불러오지 못했습니다"),
       );
     } finally {
       if (!quiet) setLoading(false);
@@ -253,9 +254,7 @@ export default function AdminReservations() {
               ? "승인할 신청을 선택해 주세요."
               : code === "bad_status"
                 ? "이미 처리된 신청이 섞여 있습니다. 목록을 새로고침한 뒤 다시 선택해 주세요."
-                : err instanceof Error
-                  ? err.message
-                  : "일괄 승인에 실패했습니다",
+                : errorText(err, "일괄 승인에 실패했습니다"),
       );
       await reload(true);
     } finally {
@@ -322,9 +321,7 @@ export default function AdminReservations() {
               ? "거절할 신청을 선택해 주세요."
               : code === "bad_status"
                 ? "이미 처리된 신청이 섞여 있습니다. 목록을 새로고침한 뒤 다시 선택해 주세요."
-                : err instanceof Error
-                  ? err.message
-                  : "일괄 거절에 실패했습니다",
+                : errorText(err, "일괄 거절에 실패했습니다"),
       );
       await reload(true);
     } finally {
@@ -397,9 +394,7 @@ export default function AdminReservations() {
               ? "지금은 대여할 수 없는 물품입니다."
               : code === "bad_status"
                 ? "이미 처리된 신청입니다. 목록을 새로고침해 주세요."
-                : err instanceof Error
-                  ? err.message
-                  : "승인에 실패했습니다",
+                : errorText(err, "승인에 실패했습니다"),
       );
       await reload(true);
     } finally {
@@ -445,9 +440,7 @@ export default function AdminReservations() {
       setRejectError(
         code === "bad_status"
           ? "이미 처리된 신청입니다. 목록을 새로고침해 주세요."
-          : err instanceof Error
-            ? err.message
-            : "거절하지 못했습니다",
+          : errorText(err, "거절하지 못했습니다"),
       );
       await reload(true);
     } finally {

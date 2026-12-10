@@ -1,5 +1,6 @@
 import { Show, createSignal, untrack } from "solid-js";
 import { api } from "../../api/client";
+import { errorText } from "../../api/error-text";
 import { session } from "../../context/session";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -161,7 +162,7 @@ export function ProfileForm(props: Props) {
       await session.refresh();
       props.onSaved?.();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "저장에 실패했습니다");
+      setMessage(errorText(err, "저장에 실패했습니다"));
     } finally {
       setBusy(false);
     }

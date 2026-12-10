@@ -9,6 +9,7 @@ import {
   untrack,
 } from "solid-js";
 import { api } from "../../../api/client";
+import { errorText } from "../../../api/error-text";
 import { session } from "../../../context/session";
 import { navigate } from "../../../router";
 import type { Item, ItemListResponse, ItemSearchResponse } from "../../../types";
@@ -109,7 +110,7 @@ export function ItemExplorer(props: {
     } catch (err) {
       if (gen !== adminGen || !untrack(isAdmin)) return;
       setAdminError(
-        err instanceof Error ? err.message : "물품 목록을 불러오지 못했습니다",
+        errorText(err, "물품 목록을 불러오지 못했습니다"),
       );
     } finally {
       if (gen === adminGen && untrack(isAdmin)) setAdminLoading(false);
@@ -168,7 +169,7 @@ export function ItemExplorer(props: {
     } catch (err) {
       if (gen !== fetchGen || untrack(isAdmin)) return;
       setError(
-        err instanceof Error ? err.message : "물품 목록을 불러오지 못했습니다",
+        errorText(err, "물품 목록을 불러오지 못했습니다"),
       );
     } finally {
       if (gen === fetchGen && !untrack(isAdmin)) setLoading(false);

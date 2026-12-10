@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config'
 // Vitest 는 vitest.config.* 를 먼저 쓰므로 루트 기준으로 분리해 둔다.
 export default defineConfig({
   test: {
-    include: ['server/tests/**/*_test.ts'],
+    include: ['server/tests/**/*_test.ts', 'web/src/**/*_test.ts'],
   },
 })

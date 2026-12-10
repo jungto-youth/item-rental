@@ -1,5 +1,6 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
 import { api } from "../api/client";
+import { errorText } from "../api/error-text";
 import { session } from "../context/session";
 import type { InquirySummary } from "../types";
 import { navigate } from "../router";
@@ -25,7 +26,7 @@ export default function Inquiries() {
       setInquiries(res.inquiries);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "문의 내역을 불러오지 못했습니다",
+        errorText(err, "문의 내역을 불러오지 못했습니다"),
       );
     } finally {
       setLoading(false);

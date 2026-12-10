@@ -1,5 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { api, ApiError } from "../../../api/client";
+import { errorText } from "../../../api/error-text";
 import type { SessionUser } from "../../../context/session";
 import type { Item } from "../../../types";
 import { availableQty, maxRequestQty } from "../../../utils/stock";
@@ -115,7 +116,7 @@ export function ItemRentalForm(props: {
       } else if (code === "bad_due_date" || code === "due_date_out_of_range") {
         setMessage("반납 예정일을 내일부터 30일 이내로 선택해 주세요.");
       } else {
-        setMessage(err instanceof Error ? err.message : "신청에 실패했습니다.");
+        setMessage(errorText(err, "신청에 실패했습니다."));
       }
     } finally {
       setSaving(false);

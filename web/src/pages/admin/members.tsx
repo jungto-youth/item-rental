@@ -7,6 +7,7 @@ import {
   untrack,
 } from "solid-js";
 import { api, ApiError } from "../../api/client";
+import { errorText } from "../../api/error-text";
 import type { AdminMember, AllowedEmail, Role } from "../../types";
 import { confirmDialog } from "../../utils/confirm";
 import { fmtKstDate } from "../../utils/date";
@@ -44,7 +45,7 @@ export default function AdminMembers() {
       setMembers(res.members);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "회원 목록을 불러오지 못했습니다",
+        errorText(err, "회원 목록을 불러오지 못했습니다"),
       );
     } finally {
       setLoading(false);
@@ -133,10 +134,8 @@ export default function AdminMembers() {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "last_admin") {
         setMessage("마지막 관리자는 탈퇴 처리할 수 없습니다");
-      } else if (err instanceof ApiError) {
-        setMessage(err.message);
       } else {
-        setMessage("탈퇴 처리 실패");
+        setMessage(errorText(err, "탈퇴 처리 실패"));
       }
       setMessageTone("error");
       await reload();
@@ -171,9 +170,7 @@ export default function AdminMembers() {
           ? "대여 중인 물품이 있어 삭제할 수 없습니다. 먼저 반납 또는 취소 처리해 주세요"
           : code === "active_member"
             ? "활성 회원은 바로 삭제할 수 없습니다. 먼저 탈퇴 처리해 주세요"
-            : err instanceof Error
-              ? err.message
-              : "등록 정보 삭제에 실패했습니다",
+            : errorText(err, "등록 정보 삭제에 실패했습니다"),
       );
       setMessageTone("error");
     } finally {
@@ -219,10 +216,8 @@ export default function AdminMembers() {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "last_admin") {
         setMessage("마지막 관리자는 해임할 수 없습니다");
-      } else if (err instanceof ApiError) {
-        setMessage(err.message);
       } else {
-        setMessage("역할 변경 실패");
+        setMessage(errorText(err, "역할 변경 실패"));
       }
       setMessageTone("error");
       await reload();
@@ -257,8 +252,7 @@ export default function AdminMembers() {
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "duplicate") setMessage("이미 등록된 이메일입니다");
-      else if (err instanceof ApiError) setMessage(err.message);
-      else setMessage("추가 실패");
+      else setMessage(errorText(err, "추가 실패"));
       setMessageTone("error");
     } finally {
       setEmailBusy(false);
@@ -274,7 +268,7 @@ export default function AdminMembers() {
       setMessageTone("success");
       await reloadEmails();
     } catch (err) {
-      setMessage(err instanceof ApiError ? err.message : "제거 실패");
+      setMessage(errorText(err, "제거 실패"));
       setMessageTone("error");
       await reloadEmails();
     } finally {
