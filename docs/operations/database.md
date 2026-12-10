@@ -29,6 +29,7 @@ npx wrangler d1 migrations list item-rental-db --remote
 - `0017_inquiries.sql` — 1:1 문의. 코드 배포 전에 적용한다.
 - `0018_members_email_lower_unique.sql` — 이메일 대소문자 중복 방지. 적용 전에 대소문자만
   다른 중복 회원이 있으면 인덱스 생성이 실패하므로 먼저 정리한다.
+- `0019_list_indexes.sql` — 예약·회원 목록 페이지네이션 인덱스. 데이터 변경 없음.
 
 ## 시드 · 시트 반영
 
