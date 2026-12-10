@@ -1,5 +1,5 @@
 import { createSignal, type Component } from "solid-js";
-import { session } from "./context/session";
+import { session, type SessionUser } from "./context/session";
 import { isAffiliationValid } from "../../shared/affiliation";
 import { APP_NAME } from "./brand";
 import Home from "./pages/home";
@@ -238,48 +238,78 @@ function redirectTo(path: string) {
   void resolve();
 }
 
+// 로그인 화면 경로 — 보던 화면을 next 로 넘겨 로그인 뒤 돌아오게 한다.
+// '/' 는 로그인 기본 목적지와 같으니 URL 을 불필요하게 늘리지 않는다.
+function loginPath(target: Location): string {
+  const params = new URLSearchParams();
+  if (session.unreachable()) params.set("error", "SessionUnavailable");
+  const nextPath = target.pathname + target.search + target.hash;
+  if (nextPath !== "/") params.set("next", nextPath);
+  const query = params.toString();
+  return query ? `/login?${query}` : "/login";
+}
+
+// 프로필 등록 경로 — '/mypage' 는 프로필 저장의 기본 목적지라 next 를 붙이지 않는다.
+function profilePath(target: Location): string {
+  const params = new URLSearchParams();
+  const nextPath = target.pathname + target.search + target.hash;
+  if (nextPath !== "/mypage") params.set("next", nextPath);
+  const query = params.toString();
+  return query ? `${PROFILE_ROUTE}?${query}` : PROFILE_ROUTE;
+}
+
+// 가드 판정 — 통과하면 null, 아니면 이동할 경로를 돌려준다.
+// 프로필 화면 자체는 막지 않는다(입력 후 저장하면 다음 이동부터 통과).
+function redirectFor(
+  user: SessionUser | null,
+  target: Location,
+  next: Match,
+): string | null {
+  if (!user) return loginPath(target);
+  if (next.route.guard === "admin" && user.role !== "admin") {
+    return "/?role=denied";
+  }
+  if (
+    (!user.phone || !isAffiliationValid(user.affiliation)) &&
+    next.route.pattern !== PROFILE_ROUTE
+  ) {
+    return profilePath(target);
+  }
+  return null;
+}
+
 async function resolve() {
   const my = ++seq;
   const target = readLocation();
   const next = matchRoute(target.pathname);
   const guard = next.route.guard;
 
+  let user: SessionUser | null = null;
+  // 캐시로 그렸는지 — 캐시일 때만 백그라운드에서 최신 권한을 다시 확인한다.
+  const cached = guard ? session.user() : null;
+  let revalidated = false;
+
   if (guard) {
-    setPending(true);
-    const user =
-      guard === "admin" ? await session.ensure() : await session.refresh();
-    if (my !== seq) return;
+    user = cached;
+    // 캐시가 없으면 첫 진입이거나 로그아웃 확정 — 이때만 네트워크를 기다린다.
     if (!user) {
+      setPending(true);
+      user = await session.ensure();
+      if (my !== seq) return;
       setPending(false);
-      // 보호 화면 경로를 next 로 넘겨 로그인 뒤 원래 화면으로 돌아오게 한다.
-      // '/' 는 로그인 기본 목적지와 같으니 URL 을 불필요하게 늘리지 않는다.
-      const params = new URLSearchParams();
-      if (session.unreachable()) params.set("error", "SessionUnavailable");
-      const nextPath = target.pathname + target.search + target.hash;
-      if (nextPath !== "/") params.set("next", nextPath);
-      const query = params.toString();
-      redirectTo(query ? `/login?${query}` : "/login");
-      return;
     }
-    if (guard === "admin" && user.role !== "admin") {
+    // 캐시상 관리자 권한이 없으면 한 번 새로 읽어 승격을 즉시 반영한다.
+    // (서버는 어차피 매 요청 권한을 확인하므로, 여기서는 화면 진입만 막지 않는다)
+    if (user && guard === "admin" && user.role !== "admin") {
+      setPending(true);
+      user = await session.refresh();
+      revalidated = true;
+      if (my !== seq) return;
       setPending(false);
-      redirectTo("/?role=denied");
-      return;
     }
-    // 관리자를 포함한 모든 회원 — 연락처·지부·지회·모둠이 없으면 프로필 등록으로 보낸다.
-    // 프로필 화면 자체는 막지 않는다(입력 후 저장하면 다음 이동부터 통과).
-    if (
-      (!user.phone || !isAffiliationValid(user.affiliation)) &&
-      next.route.pattern !== PROFILE_ROUTE
-    ) {
-      setPending(false);
-      // 프로필을 마친 뒤에도 원래 화면으로 이어지게 next 를 넘긴다.
-      // '/mypage' 는 프로필 저장의 기본 목적지라 파라미터를 붙이지 않는다.
-      const nextPath = target.pathname + target.search + target.hash;
-      const params = new URLSearchParams();
-      if (nextPath !== "/mypage") params.set("next", nextPath);
-      const query = params.toString();
-      redirectTo(query ? `${PROFILE_ROUTE}?${query}` : PROFILE_ROUTE);
+    const redirect = redirectFor(user, target, next);
+    if (redirect) {
+      redirectTo(redirect);
       return;
     }
   }
@@ -298,6 +328,16 @@ async function resolve() {
 
   if (saved !== undefined) scrollToPreserving(saved);
   else window.scrollTo(0, 0);
+
+  // 캐시로 그린 보호 화면은 최신 권한을 백그라운드에서 확인한다.
+  // 강등·세션 만료로 가드가 깨지면 지금 화면에서 이탈시킨다 — 화면은 이미 떠 있다.
+  if (guard && cached && !revalidated) {
+    void session.refresh().then((fresh) => {
+      if (my !== seq) return;
+      const redirect = redirectFor(fresh, target, next);
+      if (redirect) redirectTo(redirect);
+    });
+  }
 }
 
 export function navigate(path: string, opts: { replace?: boolean } = {}) {

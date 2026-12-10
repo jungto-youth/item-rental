@@ -307,7 +307,18 @@ let members = [
 ];
 
 async function mockApi(page, user, options = {}) {
-  await page.route("**/api/me", (route) => route.fulfill({ json: { user } }));
+  // meSequence — /api/me 응답을 호출 순서대로 바꾼다. "hold" 는 응답을 붙잡아 둔다.
+  // 라우터가 캐시된 세션으로 먼저 그리고, 최신 권한은 백그라운드에서 확인하는지 검증한다.
+  let meCalls = 0;
+  await page.route("**/api/me", (route) => {
+    const sequence = options.meSequence;
+    if (sequence) {
+      const next = sequence[Math.min(meCalls++, sequence.length - 1)];
+      if (next === "hold") return;
+      return route.fulfill({ json: { user: next } });
+    }
+    return route.fulfill({ json: { user } });
+  });
   await page.route("**/api/dev/login", (route) =>
     route.fulfill({
       json: options.devLogin
@@ -609,6 +620,70 @@ try {
       "/login?next=%2Fpolicy%2Fprivacy",
     );
     console.log("PASS header login keeps next path");
+    await context.close();
+  }
+
+  // 1-4) 캐시된 세션이 있으면 보호 화면은 /api/me 응답을 기다리지 않고 먼저 그린다.
+  //      (최신 권한 확인은 백그라운드 — 응답을 붙잡아 두어도 화면이 열려야 한다)
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER, { meSequence: [MEMBER, "hold"] });
+    await page.goto(base);
+    const rentalsLink = page
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "대여 내역" });
+    await rentalsLink.waitFor();
+    await rentalsLink.click();
+    await page.waitForURL((url) => url.pathname === "/my/rentals");
+    await page
+      .getByRole("heading", { level: 1, name: "대여 내역" })
+      .waitFor({ timeout: 1500 });
+    console.log("PASS cached session renders before background refresh");
+    await context.close();
+  }
+
+  // 1-5) 캐시된 회원이 관리자로 승격되면 새로고침 없이 관리자 화면에 들어간다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER, { meSequence: [MEMBER, ADMIN] });
+    await page.goto(base);
+    await page
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "물품 현황" })
+      .waitFor();
+    await page.evaluate(() => {
+      history.pushState({}, "", "/admin/members");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.waitForURL((url) => url.pathname === "/admin/members");
+    await page
+      .getByRole("heading", { level: 1, name: "회원 관리" })
+      .waitFor({ timeout: 3000 });
+    console.log("PASS promoted member enters admin route without reload");
+    await context.close();
+  }
+
+  // 1-6) 캐시된 관리자가 강등되면 백그라운드 확인 뒤 관리자 화면에서 이탈한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN, { meSequence: [ADMIN, MEMBER] });
+    await page.goto(base);
+    const adminNav = page.getByRole("navigation", { name: "주 메뉴" });
+    await adminNav.getByRole("link", { name: "대여 관리" }).waitFor();
+    await page.evaluate(() => {
+      history.pushState({}, "", "/admin/reservations");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.waitForURL((url) => url.pathname === "/", { timeout: 3000 });
+    assert.equal(
+      await adminNav.getByRole("link", { name: "대여 관리" }).count(),
+      0,
+      "강등 뒤 관리자 메뉴가 남아 있으면 안 된다",
+    );
+    console.log("PASS demoted admin leaves admin route");
     await context.close();
   }
 
