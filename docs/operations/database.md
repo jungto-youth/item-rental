@@ -27,6 +27,8 @@ npx wrangler d1 migrations list item-rental-db --remote
 - `0014_reservation_return_note.sql` — 반납 특이사항. 코드 배포 전에 적용한다.
 - `0016_notification_log.sql` — Cron 반납 지연 알림의 중복 방지. Cron보다 먼저 적용한다.
 - `0017_inquiries.sql` — 1:1 문의. 코드 배포 전에 적용한다.
+- `0018_members_email_lower_unique.sql` — 이메일 대소문자 중복 방지. 적용 전에 대소문자만
+  다른 중복 회원이 있으면 인덱스 생성이 실패하므로 먼저 정리한다.
 
 ## 시드 · 시트 반영
 

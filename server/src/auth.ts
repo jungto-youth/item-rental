@@ -89,7 +89,7 @@ export function authConfig(env: Bindings, req?: Request): AuthConfig {
         try {
           const sql: Sql = db()
           const [existing] = await sql.query<{ id: string; deactivated_at: string | null; registration_deleted_at: string | null }>(
-            'SELECT id, deactivated_at, registration_deleted_at FROM members WHERE email = ?1', [user.email],
+            'SELECT id, deactivated_at, registration_deleted_at FROM members WHERE lower(email) = lower(?1)', [user.email],
           )
           // 등록 정보가 삭제된 행은 이메일이 이미 익명화되어 여기서 조회되지 않는다. 그래도
           // 남아 있는 경우에는 새 가입으로 취급하지 않고 거부한다.
@@ -105,7 +105,7 @@ export function authConfig(env: Bindings, req?: Request): AuthConfig {
             )
           }
           await sql.query(
-            `INSERT INTO members (email, name) VALUES (?1, ?2) ON CONFLICT (email) DO NOTHING`,
+            `INSERT INTO members (email, name) VALUES (lower(?1), ?2) ON CONFLICT DO NOTHING`,
             [user.email, user.name ?? ''],
           )
         } catch (err) {
@@ -118,7 +118,7 @@ export function authConfig(env: Bindings, req?: Request): AuthConfig {
       // JWT sub를 members.id로 교체 — 이후 모든 쿼리가 이 값으로 권한 판단 ()
       async jwt({ token, user }) {
         if (user?.email) {
-          const rows = (await db().query('SELECT id FROM members WHERE email = ?1', [
+          const rows = (await db().query('SELECT id FROM members WHERE lower(email) = lower(?1)', [
             user.email,
           ])) as { id: string }[]
           if (rows[0]) token.sub = rows[0].id
