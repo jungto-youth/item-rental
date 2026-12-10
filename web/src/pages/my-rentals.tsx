@@ -67,8 +67,8 @@ export default function MyRentals() {
       await api(`/api/reservations/${reservation.id}/cancel`, { method: "POST" });
       setMessage(
         `${reservation.item_name} ${
-          reservation.status === "reserved" ? "예약" : "대여"
-        }를 취소했습니다`,
+          reservation.status === "reserved" ? "예약" : "신청"
+        }을 취소했습니다`,
       );
       setMessageTone("success");
       await loadReservations();
@@ -95,16 +95,16 @@ export default function MyRentals() {
 
   const onCancel = async (reservation: MyReservation) => {
     if (processing()) return;
-    const waiting = reservation.status === "reserved";
+    const reserved = reservation.status === "reserved";
     if (
       !(await confirmDialog("", {
         title: `'${reservation.item_name}' ${
-          waiting ? "예약" : "대여"
-        }를 취소하시겠습니까?`,
-        description: waiting
+          reserved ? "예약" : "신청"
+        }을 취소하시겠습니까?`,
+        description: reserved
           ? "대기열에서 빠지며, 나중에 다시 신청할 수 있습니다."
-          : "취소하면 대여하지 않은 것으로 기록됩니다.",
-        confirmLabel: waiting ? "예약 취소" : "대여 취소",
+          : "관리자 승인 전 신청을 취소합니다. 나중에 다시 신청할 수 있습니다.",
+        confirmLabel: reserved ? "예약 취소" : "신청 취소",
         cancelLabel: "취소",
         danger: true,
       }))
@@ -343,26 +343,13 @@ export default function MyRentals() {
                                     reservation.is_overdue ? "overdue" : undefined
                                   }
                                   actions={
-                                    <>
-                                      <Button
-                                        variant="primary"
-                                        disabled={blocked()}
-                                        onClick={() => onReturn(reservation)}
-                                      >
-                                        반납하기
-                                      </Button>
-                                      <Button
-                                        variant="danger"
-                                        loading={
-                                          mine() &&
-                                          processing()?.kind === "cancel"
-                                        }
-                                        disabled={blocked()}
-                                        onClick={() => void onCancel(reservation)}
-                                      >
-                                        대여 취소
-                                      </Button>
-                                    </>
+                                    <Button
+                                      variant="primary"
+                                      disabled={blocked()}
+                                      onClick={() => onReturn(reservation)}
+                                    >
+                                      반납하기
+                                    </Button>
                                   }
                                 >
                                   <span>

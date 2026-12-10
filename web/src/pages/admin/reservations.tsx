@@ -19,6 +19,7 @@ import { ReservationRow, ReservationListSkeleton } from "../../components/common
 import { ReturnDialog, type ReturnDialogResult } from "../../components/features/rental/return-dialog";
 import { ReturnPhotoStrip } from "../../components/features/rental/return-photo-strip";
 import { RentalPeriodPicker } from "../../components/features/rental/rental-period-picker";
+import { confirmDialog } from "../../utils/confirm";
 
 type Filter = "" | ReservationStatus | "overdue";
 
@@ -344,6 +345,39 @@ export default function AdminReservations() {
     await reload(true);
   };
 
+  // 관리자 취소 — 대여 중(rented)까지 포함한다. 반납으로 기록되지 않고 취소로 남으며,
+  // 반납 사진은 증빙이라 지우지 않는다. 회원은 rented 를 취소할 수 없다.
+  const cancelRented = async (reservation: AdminReservation) => {
+    if (busy()) return;
+    if (
+      !(await confirmDialog("", {
+        title: `'${reservation.item_name}' 대여를 취소하시겠습니까?`,
+        description:
+          "반납이 아니라 취소로 기록됩니다. 반납 사진은 이력의 증빙으로 그대로 보존됩니다.",
+        confirmLabel: "대여 취소",
+        danger: true,
+      }))
+    )
+      return;
+    if (busy()) return;
+    setProcessingId(reservation.id);
+    try {
+      await api(`/api/admin/reservations/${reservation.id}/cancel`, {
+        method: "POST",
+      });
+      setMessage("대여를 취소했습니다");
+      setMessageTone("success");
+      removeSelected([reservation.id]);
+      await reload(true);
+    } catch (err) {
+      setMessage(errorText(err, "대여를 취소하지 못했습니다"));
+      setMessageTone("error");
+      await reload(true);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   const openApprove = (reservation: AdminReservation) => {
     if (busy()) return;
     setApproveTarget(reservation);
@@ -646,6 +680,14 @@ export default function AdminReservations() {
                           onClick={() => openReturn(reservation)}
                         >
                           반납
+                        </Button>
+                        <Button
+                          variant="danger"
+                          loading={processing()}
+                          disabled={busy()}
+                          onClick={() => void cancelRented(reservation)}
+                        >
+                          취소
                         </Button>
                       </Show>
                     </>

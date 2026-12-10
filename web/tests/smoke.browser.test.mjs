@@ -964,6 +964,35 @@ try {
     await context.close();
   }
 
+  // 1-15) 관리자는 대여 중 건을 취소할 수 있고, 사진 보존 안내를 확인한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.route("**/api/admin/reservations/*/cancel", (route) =>
+      route.fulfill({ json: { ok: true } }),
+    );
+    await page.goto(new URL("admin/reservations", base).href);
+    await page.getByRole("heading", { level: 1, name: "대여 관리" }).waitFor();
+    const rented = page
+      .locator(".reservation-row")
+      .filter({ hasText: "10/30 청년 모임" });
+    await rented.getByRole("button", { name: "취소", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText(/반납 사진은 이력의 증빙으로 그대로 보존됩니다/).waitFor();
+    const cancelRequest = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith("/cancel"),
+    );
+    await dialog.getByRole("button", { name: "대여 취소" }).click();
+    const request = await cancelRequest;
+    assert.ok(
+      new URL(request.url()).pathname.endsWith("/cancel"),
+      "관리자 취소 라우트를 호출해야 한다",
+    );
+    console.log("PASS admin cancels a rented reservation");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({
@@ -1827,17 +1856,25 @@ try {
     await context.close();
   }
 
-  // 16-3) 대여 중 취소는 반납과 구분되는 파괴적 액션으로 보인다.
+  // 16-3) 대여 중에는 회원 취소가 없고, 신청 대기에는 파괴적 취소가 남는다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await mockApi(page, MEMBER);
     await page.goto(new URL("my/rentals", base).href);
-    const row = page.locator(".reservation-row", { hasText: "10/30 청년 모임" });
-    const cancel = row.getByRole("button", { name: /취소/ });
-    assert.equal(await cancel.textContent(), "대여 취소");
+    const rented = page.locator(".reservation-row", { hasText: "10/30 청년 모임" });
+    assert.equal(
+      await rented.getByRole("button", { name: /취소/ }).count(),
+      0,
+      "대여 중 건은 회원이 취소할 수 없다",
+    );
+    const pending = page
+      .locator(".reservation-row")
+      .filter({ hasText: "승인 대기" })
+      .first();
+    const cancel = pending.getByRole("button", { name: "신청 취소", exact: true });
     assert.match((await cancel.getAttribute("class")) ?? "", /border-danger/);
-    console.log("PASS rental cancel is distinct destructive action");
+    console.log("PASS rented has no member cancel, pending does");
     await context.close();
   }
 
@@ -2302,7 +2339,7 @@ try {
     await context.close();
   }
 
-  // 20-3) 대여 취소 확인 모달도 danger다.
+  // 20-3) 신청 취소 확인 모달도 danger다.
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
@@ -2318,7 +2355,7 @@ try {
     await dialog.getByRole("button", { name: "취소", exact: true }).waitFor();
     assert.ok(
       (await dialog
-        .getByRole("button", { name: "대여 취소" })
+        .getByRole("button", { name: "신청 취소", exact: true })
         .getAttribute("class"))
         ?.includes("bg-danger"),
       "취소 확인은 danger 버튼이어야 한다",

@@ -195,10 +195,11 @@ test("반납 사진: 대여 중에는 회원이 삭제할 수 있고, 반납 후
   }
 });
 
-test("반납 사진: 대여 취소 시 남아 있던 사진과 R2 객체를 정리한다", async () => {
+test("반납 사진: 대여 중 건은 회원이 취소할 수 없고, 관리자 취소는 사진을 보존한다", async () => {
   const { db, request, member, objects } = httpFixture();
   try {
     const owner = await member("owner");
+    const admin = await member("admin", "admin");
     seedRentals(db);
 
     expect((await upload(request, owner, 1)).status).toBe(201);
@@ -208,11 +209,20 @@ test("반납 사진: 대여 취소 시 남아 있던 사진과 R2 객체를 정�
       method: "POST",
       headers: { cookie: owner, ...get },
     });
-    expect(cancelled.status).toBe(200);
+    expect(cancelled.status).toBe(409);
     expect(
       (db.prepare("SELECT COUNT(*) AS n FROM reservation_photos WHERE reservation_id = 1").get() as { n: number }).n,
-    ).toBe(0);
-    expect(objects.size).toBe(0);
+    ).toBe(1);
+
+    const adminCancelled = await request("/api/admin/reservations/1/cancel", {
+      method: "POST",
+      headers: { cookie: admin, ...get },
+    });
+    expect(adminCancelled.status).toBe(200);
+    expect(
+      (db.prepare("SELECT COUNT(*) AS n FROM reservation_photos WHERE reservation_id = 1").get() as { n: number }).n,
+    ).toBe(1);
+    expect(objects.size).toBe(1);
   } finally {
     db.close();
   }

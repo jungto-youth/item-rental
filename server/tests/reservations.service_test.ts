@@ -330,7 +330,7 @@ test("returnReservationByMember: 없는 건은 not_found", async () => {
   );
 });
 
-test("cancelReservation: 본인 + pending/reserved/rented 건을 취소할 수 있다", async () => {
+test("cancelReservation: 본인 + pending/reserved 건만 취소할 수 있다", async () => {
   const { db, calls } = stubSql({
     query: (text) => (text.startsWith("UPDATE") ? [{ id: 5 }] : []),
     batch: () => [],
@@ -338,7 +338,7 @@ test("cancelReservation: 본인 + pending/reserved/rented 건을 취소할 수 �
 
   expect(await cancelReservation(db, 5, "member-1")).toEqual({ ok: true });
   expect(/status = 'cancelled'/.test(calls[0].text)).toEqual(true);
-  expect(/status IN \('pending', 'reserved', 'rented'\)/.test(calls[0].text)).toEqual(true);
+  expect(/status IN \('pending', 'reserved'\)/.test(calls[0].text)).toEqual(true);
   expect(/member_id = \?2/.test(calls[0].text)).toEqual(true);
 });
 

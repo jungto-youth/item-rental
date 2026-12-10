@@ -345,15 +345,32 @@ export async function cancelReservation(
   reservationId: number,
   memberId: string,
 ): Promise<OwnActionResult> {
-  // 신청 대기(pending)·예약(reserved)·대여 중(rented)인 본인 건만 취소할 수 있다.
-  // 반납·거절 완료 건은 이력이므로 되돌리지 않는다.
+  // 회원은 아직 대여가 시작되지 않은 신청(pending)·예약(reserved)만 취소할 수 있다.
+  // rented 는 이미 물품이 나간 상태라 관리자만 취소한다 — 반납 사진·연체 이력의 증빙을
+  // 회원이 스스로 지우지 못하게 한다.
   return ownAction(
     db,
     reservationId,
     memberId,
     `UPDATE reservations SET status = 'cancelled', updated_at = ${SQL_NOW}
-      WHERE id = ?1 AND member_id = ?2 AND status IN ('pending', 'reserved', 'rented')
+      WHERE id = ?1 AND member_id = ?2 AND status IN ('pending', 'reserved')
       RETURNING id`,
+  );
+}
+
+// 관리자 취소 — rented 까지 포함한다. 반납 사진은 이력의 증빙이라 지우지 않는다.
+export async function cancelReservationByAdmin(
+  db: Sql,
+  reservationId: number,
+  adminId: string,
+): Promise<TransitionResult> {
+  return transition(
+    db,
+    reservationId,
+    `UPDATE reservations SET status = 'cancelled', admin_id = ?2, updated_at = ${SQL_NOW}
+      WHERE id = ?1 AND status IN ('pending', 'reserved', 'rented')
+      RETURNING id`,
+    [reservationId, adminId],
   );
 }
 

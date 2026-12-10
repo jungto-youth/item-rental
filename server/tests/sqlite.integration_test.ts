@@ -9,7 +9,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { test, expect } from "vitest";
-import { createReservation, cancelReservation, returnReservation, listReservations, getMyReservations, approveReservation, rejectReservation } from "../src/services/reservations.service.ts";
+import { createReservation, cancelReservation, cancelReservationByAdmin, returnReservation, listReservations, getMyReservations, approveReservation, rejectReservation } from "../src/services/reservations.service.ts";
 import { withdrawMember, setMemberRole, deleteMemberRegistration } from "../src/services/members.service.ts";
 import { createItem, updateItem, deleteItem } from "../src/services/items.service.ts";
 import { renameCategory, deleteCategory } from "../src/services/categories.service.ts";
@@ -235,6 +235,46 @@ test("이력 보존: 취소는 반납이므로 returned_at 이 채워지지 않�
   const after = db.prepare("SELECT status, returned_at FROM reservations WHERE id = ?1").get(resId) as
     { status: string; returned_at: string | null };
   expect(after).toEqual({ status: "cancelled", returned_at: null });
+});
+
+test("대여 중 건은 회원이 취소할 수 없고 관리자 취소는 사진을 보존한다", async () => {
+  const db = freshDb();
+  const itemId = addItem(db);
+  const memberId = addMember(db, "user");
+  const adminId = addMember(db, "admin");
+  const sql = sqliteSql(db);
+
+  const created = await createReservation(sql, {
+    itemId,
+    memberId,
+    memo: null,
+    qty: 1,
+  });
+  const resId = firstReservationId(created);
+  expect(await approveReservation(sql, resId, adminId)).toEqual({ ok: true });
+  db.prepare(
+    `INSERT INTO reservation_photos (reservation_id, r2_key, sort_order, uploaded_role, uploaded_by)
+     VALUES (?1, 'reservations/1/proof.webp', 1, 'admin', ?2)`,
+  ).run(resId, adminId);
+
+  // 회원 취소 — rented 는 거절된다.
+  expect(await cancelReservation(sql, resId, memberId)).toEqual({
+    error: "bad_status",
+  });
+  expect(
+    db.prepare("SELECT status FROM reservations WHERE id = ?1").get(resId),
+  ).toEqual({ status: "rented" });
+
+  // 관리자 취소 — 성공하고 반납 사진은 증빙으로 남는다.
+  expect(await cancelReservationByAdmin(sql, resId, adminId)).toEqual({ ok: true });
+  expect(
+    db.prepare("SELECT status FROM reservations WHERE id = ?1").get(resId),
+  ).toEqual({ status: "cancelled" });
+  expect(
+    db
+      .prepare("SELECT COUNT(*) AS n FROM reservation_photos WHERE reservation_id = ?1")
+      .get(resId),
+  ).toEqual({ n: 1 });
 });
 
 test("가드 INSERT: 재고를 넘으면 사전검사 too_many — 행이 남지 않는다", async () => {

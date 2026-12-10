@@ -15,6 +15,7 @@ import {
   listReservations,
   normalizeReturnNote,
   returnReservation,
+  cancelReservationByAdmin,
   approveReservation,
   rejectReservation,
   getReservationNotice,
@@ -302,6 +303,15 @@ adminReservationsRoute.post("/:id/return", async (c) => {
       });
     });
   }
+  return mapTransition(c, result);
+});
+
+// 취소 — 관리자는 대여 중(rented)까지 취소할 수 있다. 반납 사진은 이력의 증빙이라 보존한다.
+adminReservationsRoute.post("/:id/cancel", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id)) return c.json({ error: "bad_id" }, 400);
+  const db: Sql = getDb(c.env);
+  const result = await cancelReservationByAdmin(db, id, c.get("user")!.id);
   return mapTransition(c, result);
 });
 
