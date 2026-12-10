@@ -977,6 +977,27 @@ test("updateItem: 태그만 바꿔도 FTS 가 갱신되고, 컬럼은 그대로�
   expect(item).toEqual({ name: "이름", total_qty: 3 });
 });
 
+test("deleteItem: 대여 이력이 있으면 지우지 않고 has_history 를 돌려준다", async () => {
+  const db = freshDb();
+  const sql = sqliteSql(db);
+  const itemId = await createItem(sql, env, {
+    name: "버너",
+    lifecycle: "active",
+    total_qty: 1,
+    attrs: {},
+  });
+  const memberId = addMember(db, "user");
+  await createReservation(sql, { itemId, memberId, memo: null, qty: 1 });
+
+  expect(await deleteItem(sql, env, itemId)).toEqual({ error: "has_history" });
+  expect(
+    (db.prepare("SELECT COUNT(*) n FROM items WHERE id = ?1").all(itemId) as {
+      n: number;
+    }[])[0].n,
+  ).toBe(1);
+  expect(ftsRow(db, itemId)).not.toBeNull();
+});
+
 test("deleteItem: 물품을 지우면 FTS 행도 함께 사라진다 — 색인에 고아가 남지 않는다", async () => {
   const db = freshDb();
   const sql = sqliteSql(db);

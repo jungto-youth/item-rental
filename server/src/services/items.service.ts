@@ -4,7 +4,7 @@ import { SQL_NOW, type Sql } from "../db";
 import type { Bindings } from "../types";
 import type { AdminItem, Item } from "../../../shared/api-types";
 import { embedItem, uncacheVec } from "../embedding";
-import { ftsDeleteSql, ftsInsertSql, ftsResyncByIds } from "./item-fts.service";
+import { ftsInsertSql, ftsResyncByIds } from "./item-fts.service";
 import { MAX_PHOTOS } from "../../../shared/photo-limits";
 
 // D1 의 json_group_array 는 TEXT 를 돌려준다 — Postgres 드라이버는 json 타입을 파싱해 줬으므로
@@ -442,15 +442,6 @@ export async function deleteItem(
   env: Bindings,
   itemId: number,
 ): Promise<DeleteItemResult> {
-  // 대여 이력이 있으면 삭제 대신 폐기를 권한다.
-  const [history] = (await db.query(
-    `SELECT COUNT(*) AS reservations FROM reservations WHERE item_id = ?1`,
-    [itemId],
-  )) as { reservations: number }[];
-  if (history.reservations > 0) {
-    return { error: "has_history" };
-  }
-
   // 사진 R2 키를 먼저 읽는다 — 행은 FK CASCADE 로 함께 지워지지만 R2 오브젝트는 그대로 남아
   // 영구 고아가 되므로 키를 읽어 함께 삭제한다(v3.1). R2 삭제가 일부 실패하면 오브젝트가 남을
   // 수 있으나 키를 잃어 사후 정리조차 못 하는 것보다 낫다.
@@ -461,12 +452,29 @@ export async function deleteItem(
      SELECT thumb_r2_key FROM item_photos WHERE item_id = ?1 AND thumb_r2_key IS NOT NULL`,
     [itemId],
   )) as { r2_key: string }[];
-  // 물품 + FTS 행을 한 트랜잭션으로 — FTS 에 고아가 남지 않는다
+  // 대여 이력 검사와 삭제를 한 문장으로 — SELECT 후 DELETE 사이에 새 예약이 생기면
+  // FK 위반 500 이 나던 경쟁을 없앤다. 이력이 있으면 0행이 되어 삭제되지 않는다.
   const results = await db.batch<{ id: number }>([
-    { sql: `DELETE FROM items WHERE id = ?1 RETURNING id`, params: [itemId] },
-    { sql: ftsDeleteSql("?1"), params: [itemId] },
+    {
+      sql: `DELETE FROM items WHERE id = ?1
+              AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.item_id = ?1)
+            RETURNING id`,
+      params: [itemId],
+    },
+    {
+      // 물품이 실제로 사라졌을 때만 색인 행을 지운다 — 이력 때문에 0행이면 FTS 는 그대로.
+      sql: `DELETE FROM items_fts WHERE rowid = ?1
+              AND NOT EXISTS (SELECT 1 FROM items WHERE id = ?1)`,
+      params: [itemId],
+    },
   ]);
-  if (results[0].length === 0) return { error: "not_found" };
+  if (results[0].length === 0) {
+    // 0행의 원인 — 없는 물품인지, 이력이 있는 물품인지 재조회로 가른다.
+    const [still] = (await db.query("SELECT id FROM items WHERE id = ?1", [
+      itemId,
+    ])) as { id: number }[];
+    return still ? { error: "has_history" } : { error: "not_found" };
+  }
   uncacheVec(itemId);
   await deletePhotoObjects(env, keys.map((key) => key.r2_key));
   return { ok: true };
