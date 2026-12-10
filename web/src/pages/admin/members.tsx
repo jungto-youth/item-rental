@@ -182,8 +182,26 @@ export default function AdminMembers() {
     }
   };
 
-  const setRole = async (member: AdminMember, role: Role) => {
-    if (role === member.role || processingKey()) return;
+  const setRole = async (member: AdminMember, role: Role): Promise<boolean> => {
+    if (role === member.role || processingKey()) return false;
+    const who = member.name || member.email;
+    const promoting = role === "admin";
+    // 권한 부여·해제는 오조작 한 번으로 끝나면 안 된다 — 다른 파괴적 동작과 같은 확인을 거친다.
+    if (
+      !(await confirmDialog("", {
+        title: promoting
+          ? `'${who}' 님을 관리자로 지정하시겠습니까?`
+          : `'${who}' 님의 관리자 권한을 해제하시겠습니까?`,
+        description: promoting
+          ? "관리자는 물품·회원·대여를 관리하고 다른 회원의 역할을 바꿀 수 있습니다."
+          : "일반 회원이 되며 관리자 화면에 접근할 수 없습니다.",
+        confirmLabel: promoting ? "지정" : "해제",
+        danger: !promoting,
+      }))
+    )
+      return false;
+    if (processingKey()) return false;
+
     const label: Record<Role, string> = { user: "회원", admin: "관리자" };
     setProcessingKey(keyOf(member, "role"));
     try {
@@ -196,6 +214,7 @@ export default function AdminMembers() {
       );
       setMessageTone("success");
       await reload();
+      return true;
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "last_admin") {
@@ -207,6 +226,7 @@ export default function AdminMembers() {
       }
       setMessageTone("error");
       await reload();
+      return false;
     } finally {
       setProcessingKey(null);
     }
@@ -343,12 +363,15 @@ export default function AdminMembers() {
                   aria-label="역할 지정"
                   disabled={lastAdmin || otherRowBusy(member, "role")}
                   value={member.role}
-                  onChange={(event) =>
-                    void setRole(
-                      member,
-                      event.currentTarget.value as Role,
-                    )
-                  }
+                  onChange={(event) => {
+                    const select = event.currentTarget;
+                    void setRole(member, select.value as Role).then(
+                      (changed) => {
+                        // 취소·거절·오류면 화면 값도 원래 역할로 되돌린다.
+                        if (!changed) select.value = member.role;
+                      },
+                    );
+                  }}
                 >
                   <option value="user">회원</option>
                   <option value="admin">관리자</option>

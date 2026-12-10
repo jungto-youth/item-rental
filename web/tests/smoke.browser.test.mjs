@@ -781,6 +781,39 @@ try {
     await context.close();
   }
 
+  // 1-10) 관리자 역할 변경은 확인을 거치고, 취소하면 select 가 원래 값으로 돌아간다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    let rolePuts = 0;
+    await mockApi(page, ADMIN);
+    await page.route("**/api/admin/members/*/role", (route) => {
+      rolePuts += 1;
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto(new URL("admin/members", base).href);
+    await page.getByRole("heading", { level: 1, name: "회원 관리" }).waitFor();
+    const card = page.locator("article.member").filter({ hasText: "김하늘" });
+    const select = card.locator("select");
+    await select.selectOption("admin");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("관리자로 지정하시겠습니까?").waitFor();
+    await dialog.getByRole("button", { name: "취소" }).click();
+    assert.equal(await select.inputValue(), "user", "취소하면 원래 역할로 돌아가야 한다");
+    assert.equal(rolePuts, 0, "취소하면 서버를 호출하지 않는다");
+
+    await select.selectOption("admin");
+    const put = page.waitForRequest(
+      (request) =>
+        request.method() === "PUT" && request.url().includes("/role"),
+    );
+    await page.getByRole("dialog").getByRole("button", { name: "지정" }).click();
+    await put;
+    assert.equal(rolePuts, 1, "확인하면 역할 변경을 호출한다");
+    console.log("PASS role change requires confirmation");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({
