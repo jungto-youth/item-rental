@@ -38,6 +38,9 @@ npm run db:import-items                          # 시트 물품 일괄 반영 S
 ```
 
 - 생성물은 `server/scripts/out/`에 남고 커밋하지 않는다.
+- `--update`는 기존 행의 보유 수량을 줄일 때 대여 중·승인 대기·예약 대기 수량을 넘지
+  않는지 SQL 가드로 확인한다. 가드에 걸리면 그 문장이 NOT NULL 오류로 실패하므로,
+  시트 수량을 조정한 뒤 다시 실행한다. 폐기 전환도 미시작 대여가 남아 있으면 실패한다.
 - 시트 원장과 반영 리포트는 `data/sheet-import/`에 있다. `report.md`는 스크립트 생성물이라
   직접 고치지 않는다.
 - `data/sheet-import/build.py --fetch`는 **서비스 계정** 키로 시트를 읽는다.

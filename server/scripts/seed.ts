@@ -41,9 +41,11 @@ for (const it of ITEMS) {
       `WHERE NOT EXISTS (SELECT 1 FROM items WHERE name = ${q(it.name)});`,
   )
   // INSERT가 0행(이미 있음)이어도 FTS 행이 없으면 채운다 — 가드가 멱등성을 보장
+  // 위치는 0005 이후 items.location 이 아니라 locations 참조다.
   stmts.push(
     `INSERT INTO items_fts (rowid, name, description, location, tags)\n` +
-      `SELECT i.id, i.name, COALESCE(i.description, ''), COALESCE(i.location, ''), ''\n` +
+      `SELECT i.id, i.name, COALESCE(i.description, ''),\n` +
+      `       COALESCE((SELECT l.name FROM locations l WHERE l.id = i.location_id), ''), ''\n` +
       `FROM items i WHERE i.name = ${q(it.name)}\n` +
       `  AND NOT EXISTS (SELECT 1 FROM items_fts WHERE rowid = i.id);`,
   )

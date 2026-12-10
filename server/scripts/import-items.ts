@@ -10,12 +10,18 @@
 // 멱등성: CSV 의 ID(Y26-###·XA10##)를 items.source_key 에 저장한다.
 //   INSERT 는 같은 source_key 가 있으면 건너뛴다(NOT EXISTS) — 파일 재적용도 안전.
 //   --update 를 주면 기존 행도 갱신 문장에 넣는다(없으면 무시됨) — 이름·설명·수량·상태·위치.
+//   단, 보유 수량을 점유·예약 수량 아래로 줄이거나 미시작 대여가 있는 물품을 폐기로 바꾸는
+//   갱신은 SQL 가드가 NOT NULL 오류로 실패시킨다 (sheet-import-sql.ts).
 //
 // 주의: 워커 밖에선 Workers AI 를 부를 수 없어 임베딩이 만들어지지 않는다 — 적용 후
 //   POST /api/admin/reembed-all 을 반복 호출해 채운다. 임베딩이 없어도
 //   키워드 검색(FTS·LIKE)은 동작한다.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  buildSheetImportSql,
+  type ImportPlan,
+} from "./sheet-import-sql.ts";
 
 // --- CSV 파서 (따옴표·개행 포함 필드 지원, 의존성 없이) ---
 function parseCsv(text: string): string[][] {
@@ -53,17 +59,6 @@ function parseCsv(text: string): string[][] {
   // 완전히 빈 행 제거
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
-
-type Plan = {
-  id: string;
-  name: string;
-  description: string | null;
-  total_qty: number;
-  lifecycle: "active" | "retired";
-  qty_repair: number;
-  kind: "rental" | "consumable";
-  location: string | null;
-};
 
 const args = new Set(process.argv.slice(2));
 const UPDATE = args.has("--update");
@@ -112,7 +107,7 @@ const col = (row: string[], name: string) => {
 };
 
 const errors: string[] = [];
-const plan: Plan[] = [];
+const plan: ImportPlan[] = [];
 
 for (const row of table.slice(1)) {
   const flag = col(row, "반영").toUpperCase();
@@ -159,61 +154,8 @@ if (errors.length) {
 }
 
 // --- SQL 생성 ---
-// SQL 문자열 리터럴 — ' 를 '' 로 이중화
-const q = (v: string | null) =>
-  v === null ? "NULL" : `'${v.replace(/'/g, "''")}'`;
-
-const stmts: string[] = [];
-
-// locations 는 별도 테이블(0005) — CSV 의 이름을 먼저 확보한 뒤 id 로 참조한다.
-const locationNames = [
-  ...new Set(plan.map((p) => p.location).filter((v): v is string => !!v)),
-];
-for (const name of locationNames) {
-  stmts.push(`INSERT OR IGNORE INTO locations (name) VALUES (${q(name)});`);
-}
-
-// items.location_id 참조식
-const locRef = (name: string | null) =>
-  name === null ? "NULL" : `(SELECT id FROM locations WHERE name = ${q(name)})`;
-
-// items_fts 색인 문장 — server/src/services/item-fts.service.ts 와 같은 규칙
-// (위치는 locations 조인, 태그는 카테고리 이름). 여기서는 카테고리를 붙이지 않으므로 tags 는 빈 값.
-const ftsInsert = (predicate: string) =>
-  `INSERT INTO items_fts (rowid, name, description, location, tags)\n` +
-  `SELECT i.id, i.name, COALESCE(i.description, ''),\n` +
-  `       COALESCE((SELECT l.name FROM locations l WHERE l.id = i.location_id), ''),\n` +
-  `       COALESCE((SELECT group_concat(c.name, ' ') FROM (SELECT c.name FROM item_categories ic\n` +
-  `          JOIN categories c ON c.id = ic.category_id\n` +
-  `         WHERE ic.item_id = i.id ORDER BY c.name) c), '')\n` +
-  `  FROM items i WHERE ${predicate}`;
-
-for (const p of plan) {
-  // 멱등 가드 — 같은 source_key 가 있으면 건너뛴다
-  stmts.push(
-    `INSERT INTO items (name, description, total_qty, source_key, kind, lifecycle, qty_repair, location_id)\n` +
-      `SELECT ${q(p.name)}, ${q(p.description)}, ${p.total_qty}, ${q(p.id)}, ${q(p.kind)}, ${q(p.lifecycle)}, ${p.qty_repair}, ${locRef(p.location)}\n` +
-      `WHERE NOT EXISTS (SELECT 1 FROM items WHERE source_key = ${q(p.id)});`,
-  );
-  // INSERT가 0행이어도(이미 있음) FTS 행이 없으면 채운다
-  stmts.push(ftsInsert(`i.source_key = ${q(p.id)}`) + `\n  AND NOT EXISTS (SELECT 1 FROM items_fts WHERE rowid = i.id);`);
-  if (UPDATE) {
-    // 기존 행 갱신 — 없는 key면 무시된다(0행 UPDATE)
-    stmts.push(
-      `UPDATE items SET name = ${q(p.name)}, description = ${q(p.description)},\n` +
-        `       total_qty = ${p.total_qty}, kind = ${q(p.kind)}, lifecycle = ${q(p.lifecycle)},\n` +
-        `       qty_repair = ${p.qty_repair}, location_id = ${locRef(p.location)},\n` +
-        `       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')\n` +
-        `WHERE source_key = ${q(p.id)};`,
-    );
-    // 갱신된 텍스트를 FTS에도 반영 — DELETE+INSERT(FTS5는 UPSERT 미지원)
-    stmts.push(
-      `DELETE FROM items_fts WHERE rowid IN (SELECT id FROM items WHERE source_key = ${q(p.id)});\n` +
-        ftsInsert(`i.source_key = ${q(p.id)}`) +
-        ";",
-    );
-  }
-}
+// 재고·폐기 가드를 포함한 문장 생성기는 sheet-import-sql.ts 가 소유한다 (테스트 대상).
+const stmts = buildSheetImportSql(plan, { update: UPDATE });
 
 const outDir = new URL("./out/", import.meta.url);
 await mkdir(outDir, { recursive: true });
