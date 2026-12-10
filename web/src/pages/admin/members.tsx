@@ -1,14 +1,15 @@
 import {
   For,
   Show,
-  createMemo,
+  createEffect,
   createSignal,
+  onCleanup,
   onSettled,
   untrack,
 } from "solid-js";
 import { api, ApiError } from "../../api/client";
 import { errorText } from "../../api/error-text";
-import type { AdminMember, AllowedEmail, Role } from "../../types";
+import type { AdminMember, AdminMemberListResponse, AllowedEmail, Role } from "../../types";
 import { confirmDialog } from "../../utils/confirm";
 import { fmtKstDate } from "../../utils/date";
 import { AdminPage } from "../../components/admin/admin-page";
@@ -23,6 +24,9 @@ import { ChevronDownIcon } from "../../components/icons";
 export default function AdminMembers() {
   const [members, setMembers] = createSignal<AdminMember[]>([]);
   const [loading, setLoading] = createSignal(true);
+  const [loadingMore, setLoadingMore] = createSignal(false);
+  const [hasMore, setHasMore] = createSignal(false);
+  const [activeAdminCount, setActiveAdminCount] = createSignal(0);
   const [q, setQ] = createSignal("");
   const [processingKey, setProcessingKey] = createSignal<string | null>(null);
 
@@ -38,19 +42,54 @@ export default function AdminMembers() {
   );
   const [error, setError] = createSignal("");
 
-  const reload = async () => {
-    setError("");
+  let loadGen = 0;
+  const load = async (offset = 0, append = false) => {
+    const gen = ++loadGen;
+    if (!append) setError("");
+    if (append) setLoadingMore(true);
     try {
-      const res = await api<{ members: AdminMember[] }>("/api/admin/members");
-      setMembers(res.members);
+      const params = new URLSearchParams({
+        limit: "30",
+        offset: String(offset),
+      });
+      const query = q().trim();
+      if (query) params.set("q", query);
+      const res = await api<AdminMemberListResponse>(
+        `/api/admin/members?${params.toString()}`,
+      );
+      if (gen !== loadGen) return;
+      setMembers(append ? [...members(), ...res.members] : res.members);
+      setHasMore(res.hasMore);
+      setActiveAdminCount(res.activeAdminCount);
     } catch (err) {
+      if (gen !== loadGen) return;
       setError(
         errorText(err, "회원 목록을 불러오지 못했습니다"),
       );
     } finally {
-      setLoading(false);
+      if (gen === loadGen) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
+  const reload = () => load(0, false);
+
+  // 검색어는 서버로 보내고, 입력이 멈춘 뒤 첫 페이지부터 다시 읽는다.
+  let qTimer = 0;
+  let firstQ = true;
+  createEffect(
+    () => q(),
+    () => {
+      if (firstQ) {
+        firstQ = false;
+        return;
+      }
+      window.clearTimeout(qTimer);
+      qTimer = window.setTimeout(() => void load(0, false), 250);
+    },
+  );
+  onCleanup(() => window.clearTimeout(qTimer));
 
   // 오류 후 재시도 — 이전 목록/빈 상태가 먼저 보이지 않게 스캘래톤부터
   const retry = () => {
@@ -74,23 +113,6 @@ export default function AdminMembers() {
   onSettled(() => {
     void Promise.all([reload(), reloadEmails()]);
   });
-
-  const filtered = createMemo(() => {
-    const query = q().trim().toLowerCase();
-    if (!query) return members();
-    return members().filter((member) =>
-      `${member.name ?? ""} ${member.email} ${member.phone ?? ""}`
-        .toLowerCase()
-        .includes(query),
-    );
-  });
-
-  const activeAdminCount = createMemo(
-    () =>
-      members().filter(
-        (member) => !member.deactivated_at && member.role === "admin",
-      ).length,
-  );
 
   const isLastAdmin = (member: AdminMember) =>
     !member.deactivated_at &&
@@ -591,7 +613,7 @@ export default function AdminMembers() {
       />
 
       <Show
-        when={filtered().length > 0}
+        when={members().length > 0}
         fallback={
           <div class="mt-4 grid gap-2">
             <Empty
@@ -605,8 +627,19 @@ export default function AdminMembers() {
         }
       >
         <div class="mt-4 grid gap-2">
-          <For each={filtered()}>{renderCard}</For>
+          <For each={members()}>{renderCard}</For>
         </div>
+        <Show when={hasMore()}>
+          <div class="mt-4 flex justify-center">
+            <Button
+              variant="secondary"
+              loading={loadingMore()}
+              onClick={() => void load(members().length, true)}
+            >
+              더 보기
+            </Button>
+          </div>
+        </Show>
       </Show>
 
       <details class="mt-8 [&[open]_summary_svg]:rotate-180">

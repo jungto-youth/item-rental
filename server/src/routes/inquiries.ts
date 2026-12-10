@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import type { Bindings, Variables } from "../types";
+import type { MyInquiryListResponse } from "../../../shared/api-types";
 import { runInBackground } from "../background";
 import { getDb, type Sql } from "../db";
 import { requireAuth } from "../middleware/auth";
+import { pageParams } from "./page";
 import {
   createInquiry,
   getInquiryForViewer,
@@ -84,8 +86,17 @@ inquiriesRoute.post("/", async (c) => {
 // 내 문의 목록 — /mine 을 /:id 보다 먼저 등록한다.
 inquiriesRoute.get("/mine", async (c) => {
   const db: Sql = getDb(c.env);
-  const inquiries = await listMyInquiries(db, c.get("user")!.id);
-  return c.json({ inquiries });
+  const { limit, offset } = pageParams(c.req.query("limit"), c.req.query("offset"), 30);
+  const rows = await listMyInquiries(db, c.get("user")!.id, {
+    limit: limit + 1,
+    offset,
+  });
+  const hasMore = rows.length > limit;
+  const body: MyInquiryListResponse = {
+    inquiries: rows.slice(0, limit),
+    hasMore,
+  };
+  return c.json(body);
 });
 
 // 상세 — 작성자 또는 관리자. 타인 문의는 404 로 숨긴다.

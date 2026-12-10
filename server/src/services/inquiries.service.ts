@@ -47,10 +47,11 @@ export async function createInquiry(
   return { ok: true, id, itemName };
 }
 
-// 내 문의 — 본문은 빼고 최신순으로 내린다.
+// 내 문의 — 본문은 빼고 최신순으로 내린다. limit+1 이면 라우트가 hasMore 를 계산한다.
 export async function listMyInquiries(
   db: Sql,
   memberId: string,
+  opts: { limit?: number; offset?: number } = {},
 ): Promise<InquirySummary[]> {
   return db.query<InquirySummary>(
     `SELECT q.id, q.title, q.status, q.item_id, i.name AS item_name,
@@ -58,8 +59,9 @@ export async function listMyInquiries(
        FROM inquiries q
        LEFT JOIN items i ON i.id = q.item_id
       WHERE q.member_id = ?1
-      ORDER BY q.created_at DESC`,
-    [memberId],
+      ORDER BY q.created_at DESC
+      LIMIT ?2 OFFSET ?3`,
+    [memberId, opts.limit ?? 50, opts.offset ?? 0],
   );
 }
 
@@ -82,9 +84,18 @@ export async function getInquiryForViewer(
 }
 
 // 관리자 목록 — 답변 대기 먼저, 그 안에서 최신순.
+// q 는 제목·회원 이름/이메일/연락처·물품 이름 부분일치, status 는 정확 일치.
 export async function listInquiriesForAdmin(
   db: Sql,
+  opts: {
+    status?: string | null;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
 ): Promise<AdminInquiry[]> {
+  const q = opts.q?.trim().toLowerCase();
+  const like = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
   return db.query<AdminInquiry>(
     `SELECT q.id, q.title, q.body, q.status, q.item_id, i.name AS item_name,
             q.created_at, q.answered_at, q.answer,
@@ -94,9 +105,47 @@ export async function listInquiriesForAdmin(
        JOIN members m ON m.id = q.member_id
        LEFT JOIN items i ON i.id = q.item_id
        LEFT JOIN members a ON a.id = q.answered_by
+      WHERE (?1 IS NULL OR q.status = ?1)
+        AND (?2 IS NULL
+             OR lower(q.title) LIKE ?2 ESCAPE '\\'
+             OR lower(COALESCE(m.name, '')) LIKE ?2 ESCAPE '\\'
+             OR lower(m.email) LIKE ?2 ESCAPE '\\'
+             OR COALESCE(m.phone, '') LIKE ?2 ESCAPE '\\'
+             OR lower(COALESCE(i.name, '')) LIKE ?2 ESCAPE '\\')
       ORDER BY CASE q.status WHEN 'open' THEN 0 ELSE 1 END,
-               q.created_at DESC`,
+               q.created_at DESC
+      LIMIT ?3 OFFSET ?4`,
+    [opts.status ?? null, like, opts.limit ?? 50, opts.offset ?? 0],
   );
+}
+
+// 필터 탭의 개수 — q 는 적용하되 status 는 빼고 전체 상태 분포를 센다.
+export async function countInquiriesByStatus(
+  db: Sql,
+  q?: string,
+): Promise<{ all: number; open: number; answered: number }> {
+  const term = q?.trim().toLowerCase();
+  const like = term ? `%${term.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const [row] = await db.query<{ total: number; open: number; answered: number }>(
+    `SELECT COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN q.status = 'open' THEN 1 ELSE 0 END), 0) AS open,
+            COALESCE(SUM(CASE WHEN q.status = 'answered' THEN 1 ELSE 0 END), 0) AS answered
+       FROM inquiries q
+       JOIN members m ON m.id = q.member_id
+       LEFT JOIN items i ON i.id = q.item_id
+      WHERE (?1 IS NULL
+             OR lower(q.title) LIKE ?1 ESCAPE '\\'
+             OR lower(COALESCE(m.name, '')) LIKE ?1 ESCAPE '\\'
+             OR lower(m.email) LIKE ?1 ESCAPE '\\'
+             OR COALESCE(m.phone, '') LIKE ?1 ESCAPE '\\'
+             OR lower(COALESCE(i.name, '')) LIKE ?1 ESCAPE '\\')`,
+    [like],
+  );
+  return {
+    all: Number(row?.total ?? 0),
+    open: Number(row?.open ?? 0),
+    answered: Number(row?.answered ?? 0),
+  };
 }
 
 // 답변 등록·수정 — 기존 답변이 있어도 덮어쓴다. 0행이면 문의 없음.

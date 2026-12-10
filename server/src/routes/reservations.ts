@@ -3,6 +3,7 @@ import type { Bindings, Variables } from "../types";
 import { runInBackground } from "../background";
 import { getDb, type Sql } from "../db";
 import { getItemName } from "../services/items.service";
+import { pageParams } from "./page";
 import { requireAuth } from "../middleware/auth";
 import { validatePhotoFile } from "../photo-upload";
 import { MAX_RETURN_PHOTOS } from "../../../shared/photo-limits";
@@ -26,6 +27,7 @@ import {
 import type {
   CartReservationItem,
   CartReservationResult,
+  MyReservationListResponse,
 } from "../../../shared/api-types";
 import { MAX_CART_LINES } from "../../../shared/cart";
 import {
@@ -297,12 +299,20 @@ reservationsRoute.post("/batch", async (c) => {
 reservationsRoute.get("/mine", async (c) => {
   const user = c.get("user")!;
   const db: Sql = getDb(c.env);
-  const rows = await getMyReservations(db, user.id);
-  return c.json({ reservations: rows });
+  const { limit, offset } = pageParams(c.req.query("limit"), c.req.query("offset"), 30);
+  const rows = await getMyReservations(db, user.id, {
+    limit: limit + 1,
+    offset,
+  });
+  const hasMore = rows.length > limit;
+  const body: MyReservationListResponse = {
+    reservations: rows.slice(0, limit),
+    hasMore,
+  };
+  return c.json(body);
 });
 
-// 대여 취소 — 본인 + 신청 대기(pending)·예약(reserved)·대여 중(rented)만
-// 취소는 "빌리지 않기로 함", 반납은 "돌려줬음" — 둘 다 재고를 즉시 되돌린다
+// 대여 취소 — 회원은 pending/reserved 만. rented 는 관리자 취소 경로를 쓴다.
 reservationsRoute.post("/:id/cancel", async (c) => {
   const user = c.get("user")!;
   const id = Number(c.req.param("id"));

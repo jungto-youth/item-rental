@@ -2,7 +2,7 @@ import { For, Show, createSignal, onSettled } from "solid-js";
 import { api } from "../api/client";
 import { errorText } from "../api/error-text";
 import { session } from "../context/session";
-import type { InquirySummary } from "../types";
+import type { InquirySummary, MyInquiryListResponse } from "../types";
 import { navigate } from "../router";
 import { fmtKstDate } from "../utils/date";
 import { Badge } from "../components/ui/badge";
@@ -14,22 +14,33 @@ import { Skeleton } from "../components/ui/skeleton";
 // 내 문의 목록 — 본인 것만 최신순. 본문은 상세에서 받는다.
 export default function Inquiries() {
   const [loading, setLoading] = createSignal(true);
+  const [loadingMore, setLoadingMore] = createSignal(false);
+  const [hasMore, setHasMore] = createSignal(false);
   const [inquiries, setInquiries] = createSignal<InquirySummary[]>([]);
   const [error, setError] = createSignal("");
 
-  const load = async () => {
+  const load = async (offset = 0, append = false) => {
     setError("");
+    if (append) setLoadingMore(true);
     try {
-      const res = await api<{ inquiries: InquirySummary[] }>(
-        "/api/inquiries/mine",
+      const params = new URLSearchParams({
+        limit: "30",
+        offset: String(offset),
+      });
+      const res = await api<MyInquiryListResponse>(
+        `/api/inquiries/mine?${params.toString()}`,
       );
-      setInquiries(res.inquiries);
+      setInquiries(
+        append ? [...inquiries(), ...res.inquiries] : res.inquiries,
+      );
+      setHasMore(res.hasMore);
     } catch (err) {
       setError(
         errorText(err, "문의 내역을 불러오지 못했습니다"),
       );
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
@@ -150,6 +161,17 @@ export default function Inquiries() {
                     )}
                   </For>
                 </div>
+                <Show when={hasMore()}>
+                  <div class="mt-4 flex justify-center">
+                    <Button
+                      variant="secondary"
+                      loading={loadingMore()}
+                      onClick={() => void load(inquiries().length, true)}
+                    >
+                      더 보기
+                    </Button>
+                  </div>
+                </Show>
               </Show>
             </Show>
           </div>

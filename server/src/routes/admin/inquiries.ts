@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import type { Bindings, Variables } from "../../types";
+import type { AdminInquiryListResponse } from "../../../../shared/api-types";
 import { getDb, type Sql } from "../../db";
 import { requireAdmin } from "../../middleware/auth";
+import { pageParams } from "../page";
 import {
   answerInquiry,
   listInquiriesForAdmin,
+  countInquiriesByStatus,
 } from "../../services/inquiries.service";
 
 const ANSWER_MAX = 2_000;
@@ -19,8 +22,26 @@ adminInquiriesRoute.use("*", requireAdmin);
 
 adminInquiriesRoute.get("/", async (c) => {
   const db: Sql = getDb(c.env);
-  const inquiries = await listInquiriesForAdmin(db);
-  return c.json({ inquiries });
+  const statusRaw = c.req.query("status");
+  const status =
+    statusRaw === "open" || statusRaw === "answered" ? statusRaw : null;
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length > 100) return c.json({ error: "query_too_long" }, 400);
+  const { limit, offset } = pageParams(c.req.query("limit"), c.req.query("offset"), 30);
+  const rows = await listInquiriesForAdmin(db, {
+    status,
+    q,
+    limit: limit + 1,
+    offset,
+  });
+  const hasMore = rows.length > limit;
+  const counts = await countInquiriesByStatus(db, q);
+  const body: AdminInquiryListResponse = {
+    inquiries: rows.slice(0, limit),
+    hasMore,
+    counts,
+  };
+  return c.json(body);
 });
 
 adminInquiriesRoute.put("/:id/answer", async (c) => {

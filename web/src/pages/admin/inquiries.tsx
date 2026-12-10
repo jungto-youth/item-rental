@@ -1,7 +1,7 @@
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { api, ApiError } from "../../api/client";
 import { errorText } from "../../api/error-text";
-import type { AdminInquiry } from "../../types";
+import type { AdminInquiry, AdminInquiryListResponse, InquiryCounts } from "../../types";
 import { fmtKstDate } from "../../utils/date";
 import { AdminPage } from "../../components/admin/admin-page";
 import { Badge } from "../../components/ui/badge";
@@ -25,6 +25,13 @@ const TABS: { key: Filter; label: string }[] = [
 export default function AdminInquiries() {
   const [inquiries, setInquiries] = createSignal<AdminInquiry[]>([]);
   const [loading, setLoading] = createSignal(true);
+  const [loadingMore, setLoadingMore] = createSignal(false);
+  const [hasMore, setHasMore] = createSignal(false);
+  const [counts, setCounts] = createSignal<InquiryCounts>({
+    all: 0,
+    open: 0,
+    answered: 0,
+  });
   const [error, setError] = createSignal("");
   const [message, setMessage] = createSignal("");
   const [messageTone, setMessageTone] = createSignal<"info" | "success" | "error">(
@@ -36,39 +43,66 @@ export default function AdminInquiries() {
   const [draft, setDraft] = createSignal("");
   const [answering, setAnswering] = createSignal<number | null>(null);
 
-  const load = async () => {
-    setError("");
+  let loadGen = 0;
+  const load = async (offset = 0, append = false) => {
+    const gen = ++loadGen;
+    if (!append) setError("");
+    if (append) setLoadingMore(true);
     try {
-      const res = await api<{ inquiries: AdminInquiry[] }>(
-        "/api/admin/inquiries",
+      const params = new URLSearchParams({
+        limit: "30",
+        offset: String(offset),
+      });
+      if (filter() !== "all") params.set("status", filter());
+      const query = q().trim();
+      if (query) params.set("q", query);
+      const res = await api<AdminInquiryListResponse>(
+        `/api/admin/inquiries?${params.toString()}`,
       );
-      setInquiries(res.inquiries);
+      if (gen !== loadGen) return;
+      setInquiries(append ? [...inquiries(), ...res.inquiries] : res.inquiries);
+      setHasMore(res.hasMore);
+      setCounts(res.counts);
     } catch (err) {
+      if (gen !== loadGen) return;
       setError(
         errorText(err, "문의 목록을 불러오지 못했습니다"),
       );
     } finally {
-      setLoading(false);
+      if (gen === loadGen) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
+  const reload = () => load(0, false);
+
+  // 검색어는 서버로 보내고 입력이 멈춘 뒤 첫 페이지부터 다시 읽는다.
+  let qTimer = 0;
+  let firstQ = true;
+  createEffect(
+    () => q(),
+    () => {
+      if (firstQ) {
+        firstQ = false;
+        return;
+      }
+      window.clearTimeout(qTimer);
+      qTimer = window.setTimeout(() => void load(0, false), 250);
+    },
+  );
+  onCleanup(() => window.clearTimeout(qTimer));
 
   const retry = () => {
     setLoading(true);
-    void load();
+    void reload();
   };
 
   onSettled(() => {
-    void load();
+    void reload();
   });
 
-  const counts = createMemo(() => ({
-    all: inquiries().length,
-    open: inquiries().filter((inquiry) => inquiry.status === "open").length,
-    answered: inquiries().filter((inquiry) => inquiry.status === "answered")
-      .length,
-  }));
-
-  // 필터는 대여 관리와 같은 Chip 을 쓴다 — 개수는 라벨에 붙여 정보를 유지한다.
+  // 필터 탭의 개수는 서버가 q 를 적용해 센다.
   const tabOptions = createMemo(() =>
     TABS.map((tab) => ({
       value: tab.key,
@@ -76,18 +110,11 @@ export default function AdminInquiries() {
     })),
   );
 
-  const filtered = createMemo(() => {
-    const query = q().trim().toLowerCase();
-    return inquiries().filter((inquiry) => {
-      if (filter() !== "all" && inquiry.status !== filter()) return false;
-      if (!query) return true;
-      return `${inquiry.title} ${inquiry.member_name ?? ""} ${inquiry.member_email} ${
-        inquiry.member_phone ?? ""
-      } ${inquiry.item_name ?? ""}`
-        .toLowerCase()
-        .includes(query);
-    });
-  });
+  const changeFilter = (value: Filter) => {
+    setFilter(value);
+    setOpenId(null);
+    void load(0, false);
+  };
 
   const toggle = (inquiry: AdminInquiry) => {
     if (openId() === inquiry.id) {
@@ -124,7 +151,7 @@ export default function AdminInquiries() {
       });
       setMessage("답변을 등록했습니다");
       setMessageTone("success");
-      await load();
+      await reload();
       const updated = inquiries().find((row) => row.id === inquiry.id);
       setDraft(updated?.answer ?? answer);
     } catch (err) {
@@ -132,7 +159,7 @@ export default function AdminInquiries() {
         errorText(err, "답변을 저장하지 못했습니다"),
       );
       setMessageTone("error");
-      await load();
+      await reload();
     } finally {
       setAnswering(null);
     }
@@ -301,11 +328,11 @@ export default function AdminInquiries() {
           ariaLabel="답변 상태 필터"
           value={filter()}
           options={tabOptions()}
-          onChange={(value) => setFilter(value as Filter)}
+          onChange={(value) => changeFilter(value as Filter)}
         />
 
         <Show
-          when={filtered().length > 0}
+          when={inquiries().length > 0}
           fallback={
             <Empty
               state="empty"
@@ -317,8 +344,19 @@ export default function AdminInquiries() {
           }
         >
           <div class="grid gap-2">
-            <For each={filtered()}>{renderCard}</For>
+            <For each={inquiries()}>{renderCard}</For>
           </div>
+          <Show when={hasMore()}>
+            <div class="mt-4 flex justify-center">
+              <Button
+                variant="secondary"
+                loading={loadingMore()}
+                onClick={() => void load(inquiries().length, true)}
+              >
+                더 보기
+              </Button>
+            </div>
+          </Show>
         </Show>
       </div>
     </AdminPage>

@@ -4,15 +4,41 @@ import type { Sql } from "../db";
 import type { AdminMember } from "../../../shared/api-types";
 import type { Role } from "../types";
 
-// 목록 — 최근 가입순
-export async function listMembers(db: Sql): Promise<AdminMember[]> {
+// 목록 — 최근 가입순. limit+1 을 넘기면 라우트가 hasMore 를 계산한다.
+export async function listMembers(
+  db: Sql,
+  opts: { q?: string; limit?: number; offset?: number } = {},
+): Promise<AdminMember[]> {
+  const limit = opts.limit ?? 50;
+  const offset = opts.offset ?? 0;
+  const q = opts.q?.trim().toLowerCase();
+  const filter = q
+    ? ` AND (lower(name) LIKE ?3 ESCAPE '\\'
+           OR lower(email) LIKE ?3 ESCAPE '\\'
+           OR COALESCE(phone, '') LIKE ?3 ESCAPE '\\')`
+    : "";
+  const params: unknown[] = q
+    ? [limit, offset, `%${q.replace(/[\\%_]/g, "\\$&")}%`]
+    : [limit, offset];
   return (await db.query(
     `SELECT id, email, name, phone, affiliation, role, deactivated_at, created_at,
             (SELECT COUNT(*) FROM reservations r WHERE r.member_id = members.id AND r.status = 'rented') AS active_rental_count
        FROM members
-       WHERE registration_deleted_at IS NULL
-      ORDER BY created_at DESC`,
+       WHERE registration_deleted_at IS NULL${filter}
+      ORDER BY created_at DESC
+      LIMIT ?1 OFFSET ?2`,
+    params,
   )) as AdminMember[];
+}
+
+// 마지막 관리자 판정 — 목록이 페이지로 잘려도 전체 활성 관리자 수를 쓴다.
+export async function countActiveAdmins(db: Sql): Promise<number> {
+  const [row] = await db.query<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM members
+      WHERE role = 'admin' AND deactivated_at IS NULL
+        AND registration_deleted_at IS NULL`,
+  );
+  return Number(row?.n ?? 0);
 }
 
 // ===== 프로필 =====

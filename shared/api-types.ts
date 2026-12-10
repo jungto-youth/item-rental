@@ -127,6 +127,13 @@ export type AdminMember = {
   active_rental_count?: number;
 };
 
+// 회원 목록 — 페이지와 전체 활성 관리자 수(마지막 관리자 판정용)를 함께 내린다.
+export type AdminMemberListResponse = {
+  members: AdminMember[];
+  hasMore: boolean;
+  activeAdminCount: number;
+};
+
 // 로그인 허용 예외 이메일 — @jungto.org 외 계정의 로그인을 어드민이 관리
 export type AllowedEmail = {
   id: string;
@@ -182,6 +189,12 @@ export type MyReservation = {
   group_id: string | null;
   // 예약(reserved) 건에서 앞에 대기 중인 수량. 그 외에는 0.
   queue_ahead_qty?: number;
+};
+
+// 목록 페이지 + 다음 페이지 여부 — 회원 대여 내역이 쓴다.
+export type MyReservationListResponse = {
+  reservations: MyReservation[];
+  hasMore: boolean;
 };
 
 // 한 신청이 만든 행 — 재고가 있는 몫은 pending, 부족한 몫은 reserved 로 나뉜다.
@@ -278,5 +291,19 @@ export type AdminInquiry = Inquiry & {
   member_email: string;
   member_phone: string | null;
   answered_by_name: string | null;
+};
+
+// 필터 탭의 개수 — q 는 적용하되 status 는 빼고 센다.
+export type InquiryCounts = { all: number; open: number; answered: number };
+
+export type MyInquiryListResponse = {
+  inquiries: InquirySummary[];
+  hasMore: boolean;
+};
+
+export type AdminInquiryListResponse = {
+  inquiries: AdminInquiry[];
+  hasMore: boolean;
+  counts: InquiryCounts;
 };
 

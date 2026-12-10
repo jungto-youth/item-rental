@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import type { Bindings, Role } from "../../types";
+import type { AdminMemberListResponse } from "../../../../shared/api-types";
 import { getDb, type Sql } from "../../db";
 import { requireAdmin } from "../../middleware/auth";
+import { pageParams } from "../page";
 import {
   listMembers,
+  countActiveAdmins,
   withdrawMember,
   setMemberRole,
   deleteMemberRegistration,
@@ -15,11 +18,18 @@ export const adminMembersRoute = new Hono<{ Bindings: Bindings }>();
 
 adminMembersRoute.use("*", requireAdmin);
 
-// 회원 목록 — 최근 가입순
+// 회원 목록 — 최근 가입순. q 는 이름·이메일·연락처 부분일치.
 adminMembersRoute.get("/", async (c) => {
   const db: Sql = getDb(c.env);
-  const members = await listMembers(db);
-  return c.json({ members });
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length > 100) return c.json({ error: "query_too_long" }, 400);
+  const { limit, offset } = pageParams(c.req.query("limit"), c.req.query("offset"), 30);
+  const rows = await listMembers(db, { q, limit: limit + 1, offset });
+  const hasMore = rows.length > limit;
+  const members = rows.slice(0, limit);
+  const activeAdminCount = await countActiveAdmins(db);
+  const body: AdminMemberListResponse = { members, hasMore, activeAdminCount };
+  return c.json(body);
 });
 
 // 탈퇴 처리 — 관리자가 활성 회원을 탈퇴시킨다. 소프트 삭제 — 대여 이력 보존

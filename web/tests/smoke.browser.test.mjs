@@ -417,8 +417,8 @@ async function mockApi(page, user, options = {}) {
     }
     return route.fallback();
   });
-  await page.route("**/api/reservations/mine", (route) =>
-    route.fulfill({ json: { reservations: RESERVATIONS } }),
+  await page.route("**/api/reservations/mine**", (route) =>
+    route.fulfill({ json: { reservations: RESERVATIONS, hasMore: false } }),
   );
   await page.route("**/api/inquiries**", (route) => {
     const url = new URL(route.request().url());
@@ -437,6 +437,7 @@ async function mockApi(page, user, options = {}) {
               ...summary
             }) => summary,
           ),
+          hasMore: false,
         },
       });
     }
@@ -452,7 +453,18 @@ async function mockApi(page, user, options = {}) {
       if (route.request().method() === "PUT") {
         return route.fulfill({ json: { ok: true } });
       }
-      return route.fulfill({ json: { inquiries: INQUIRIES } });
+      return route.fulfill({
+        json: {
+          inquiries: INQUIRIES,
+          hasMore: false,
+          counts: {
+            all: INQUIRIES.length,
+            open: INQUIRIES.filter((row) => row.status === "open").length,
+            answered: INQUIRIES.filter((row) => row.status === "answered")
+              .length,
+          },
+        },
+      });
     });
     await page.route("**/api/admin/members**", async (route) => {
       if (route.request().method() === "DELETE") {
@@ -460,7 +472,9 @@ async function mockApi(page, user, options = {}) {
         members = members.filter((member) => member.id !== id);
         return route.fulfill({ json: { ok: true } });
       }
-      return route.fulfill({ json: { members } });
+      return route.fulfill({
+        json: { members, hasMore: false, activeAdminCount: 1 },
+      });
     });
     await page.route("**/api/admin/allowed-emails**", (route) =>
       route.fulfill({ json: { allowedEmails: [] } }),
@@ -1843,8 +1857,8 @@ try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await mockApi(page, MEMBER);
-    await page.route("**/api/reservations/mine", (route) =>
-      route.fulfill({ json: { reservations: [] } }),
+    await page.route("**/api/reservations/mine**", (route) =>
+      route.fulfill({ json: { reservations: [], hasMore: false } }),
     );
     await page.goto(new URL("my/rentals", base).href);
     await page.getByText("진행 중인 신청이 없습니다", { exact: true }).waitFor();

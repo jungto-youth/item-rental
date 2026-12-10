@@ -90,7 +90,7 @@ test("listMyInquiries: 작성자 조건과 최신순으로 본문 없이 조회�
   expect(calls[0].text).toMatch(/WHERE q\.member_id = \?1/);
   expect(calls[0].text).toMatch(/ORDER BY q\.created_at DESC/);
   expect(calls[0].text).not.toMatch(/q\.body/);
-  expect(calls[0].values).toEqual(["m1"]);
+  expect(calls[0].values).toEqual(["m1", 50, 0]);
 });
 
 test("getInquiryForViewer: 작성자 또는 관리자만 통과하는 조건을 SQL 에 넣는다", async () => {

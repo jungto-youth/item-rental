@@ -266,6 +266,7 @@ export async function getReservationNotices(
 export async function getMyReservations(
   db: Sql,
   memberId: string,
+  opts: { limit?: number; offset?: number } = {},
 ): Promise<MyReservation[]> {
   const rows = (await db.query(
     `SELECT r.id, r.item_id, items.name AS item_name,
@@ -293,8 +294,9 @@ export async function getMyReservations(
        FROM reservations r
        JOIN items ON items.id = r.item_id
       WHERE r.member_id = ?1
-      ORDER BY r.created_at DESC`,
-    [memberId],
+      ORDER BY r.created_at DESC
+      LIMIT ?2 OFFSET ?3`,
+    [memberId, opts.limit ?? 50, opts.offset ?? 0],
   )) as (Omit<MyReservation, "is_overdue" | "return_photos"> & {
     is_overdue: number;
     return_photos: unknown;

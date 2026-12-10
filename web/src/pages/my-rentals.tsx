@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { errorText } from "../api/error-text";
 import { session } from "../context/session";
 import { navigate } from "../router";
-import type { MyReservation } from "../types";
+import type { MyReservation, MyReservationListResponse } from "../types";
 import { fmtKstDate } from "../utils/date";
 import { confirmDialog } from "../utils/confirm";
 import { Button } from "../components/ui/button";
@@ -20,6 +20,8 @@ import { Skeleton } from "../components/ui/skeleton";
 
 export default function MyRentals() {
   const [loading, setLoading] = createSignal(true);
+  const [loadingMore, setLoadingMore] = createSignal(false);
+  const [hasMore, setHasMore] = createSignal(false);
   const [reservations, setReservations] = createSignal<MyReservation[]>([]);
   const [message, setMessage] = createSignal("");
   const [messageTone, setMessageTone] = createSignal<"info" | "success" | "error">(
@@ -33,17 +35,27 @@ export default function MyRentals() {
     null,
   );
 
-  const loadReservations = async () => {
+  const loadReservations = async (offset = 0, append = false) => {
+    if (append) setLoadingMore(true);
     try {
-      const res = await api<{ reservations: MyReservation[] }>(
-        "/api/reservations/mine",
+      const params = new URLSearchParams({
+        limit: "30",
+        offset: String(offset),
+      });
+      const res = await api<MyReservationListResponse>(
+        `/api/reservations/mine?${params.toString()}`,
       );
-      setReservations(res.reservations);
+      setReservations(
+        append ? [...reservations(), ...res.reservations] : res.reservations,
+      );
+      setHasMore(res.hasMore);
     } catch (err) {
       setMessage(
         errorText(err, "대여 내역을 불러오지 못했습니다"),
       );
       setMessageTone("error");
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -425,6 +437,19 @@ export default function MyRentals() {
                             )}
                           </For>
                         </div>
+                        <Show when={hasMore()}>
+                          <div class="mt-4 flex justify-center">
+                            <Button
+                              variant="secondary"
+                              loading={loadingMore()}
+                              onClick={() =>
+                                void loadReservations(reservations().length, true)
+                              }
+                            >
+                              더 보기
+                            </Button>
+                          </div>
+                        </Show>
                       </details>
                     </Show>
                   </div>
