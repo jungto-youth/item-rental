@@ -154,17 +154,13 @@ export default function InquiryNew() {
                 maxlength={TITLE_MAX}
                 value={title()}
                 invalid={!!titleError()}
+                error={titleError()}
                 onInput={(value) => {
                   setTitle(value);
                   if (value.trim()) setTitleError("");
                 }}
               />
               <div class="flex items-start justify-between gap-2">
-                <Show when={titleError()}>
-                  <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                    {titleError()}
-                  </p>
-                </Show>
                 <span class="ml-auto shrink-0 text-fine text-ink-2 tabular-nums">
                   {title().length}/{TITLE_MAX}
                 </span>
@@ -180,17 +176,13 @@ export default function InquiryNew() {
                 maxlength={BODY_MAX}
                 value={body()}
                 invalid={!!bodyError()}
+                error={bodyError()}
                 onInput={(value) => {
                   setBody(value);
                   if (value.trim()) setBodyError("");
                 }}
               />
               <div class="flex items-start justify-between gap-2">
-                <Show when={bodyError()}>
-                  <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                    {bodyError()}
-                  </p>
-                </Show>
                 <span class="ml-auto shrink-0 text-fine text-ink-2 tabular-nums">
                   {body().length}/{BODY_MAX.toLocaleString()}
                 </span>

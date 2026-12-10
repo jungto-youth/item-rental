@@ -11,6 +11,7 @@ export function AppHeader() {
   const [menuOpen, setMenuOpen] = createSignal(false);
   let root: HTMLDivElement | undefined;
   let trigger: HTMLButtonElement | undefined;
+  let panel: HTMLDivElement | undefined;
 
   const user = () => session.user();
   const route = () => location().pathname;
@@ -162,11 +163,21 @@ export function AppHeader() {
               type="button"
               ref={trigger}
               class="flex h-10 cursor-pointer items-center gap-2 rounded-pill text-body text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
-              aria-haspopup="menu"
               aria-expanded={menuOpen() ? "true" : "false"}
+              aria-controls="account-menu"
               aria-label={`계정 메뉴 — ${accountLabel()}`}
               title="계정 메뉴"
               onClick={() => setMenuOpen((open) => !open)}
+              onKeyDown={(event) => {
+                // 팝오버는 menu 역할이 아니므로 화살표 이동을 약속하지 않는다.
+                // 다만 ArrowDown 으로 열어 첫 항목으로 포커스를 옮기면 키보드 진입이 빠르다.
+                if (event.key !== "ArrowDown") return;
+                event.preventDefault();
+                setMenuOpen(true);
+                queueMicrotask(() => {
+                  panel?.querySelector<HTMLElement>("a, button")?.focus();
+                });
+              }}
             >
               <span
                 class="flex size-8 items-center justify-center rounded-pill bg-primary-soft text-fine font-semibold text-primary-strong"
@@ -181,11 +192,13 @@ export function AppHeader() {
             </button>
             <Show when={menuOpen()}>
               <div
+                id="account-menu"
+                ref={panel}
                 class="absolute top-[calc(100%+8px)] right-0 z-20 min-w-[176px] overflow-hidden rounded-card border border-line bg-surface shadow-menu"
-                role="menu"
+                role="group"
+                aria-label="계정 메뉴"
               >
                 <a
-                  role="menuitem"
                   href="/mypage"
                   class="block w-full p-4 text-left text-14 text-ink-1 no-underline hover:bg-surface-muted"
                   onClick={() => setMenuOpen(false)}
@@ -193,7 +206,6 @@ export function AppHeader() {
                   내 정보
                 </a>
                 <a
-                  role="menuitem"
                   href="/my/rentals"
                   class="block w-full p-4 text-left text-14 text-ink-1 no-underline hover:bg-surface-muted"
                   onClick={() => setMenuOpen(false)}
@@ -201,7 +213,6 @@ export function AppHeader() {
                   대여 내역
                 </a>
                 <a
-                  role="menuitem"
                   href="/inquiries"
                   class="block w-full p-4 text-left text-14 text-ink-1 no-underline hover:bg-surface-muted"
                   onClick={() => setMenuOpen(false)}
@@ -216,7 +227,6 @@ export function AppHeader() {
                     </p>
                     {adminNavItems().map((item) => (
                       <a
-                        role="menuitem"
                         href={item.href}
                         class="block w-full p-4 text-left text-14 text-ink-1 no-underline hover:bg-surface-muted"
                         onClick={() => setMenuOpen(false)}
@@ -228,7 +238,6 @@ export function AppHeader() {
                 </Show>
                 <button
                   type="button"
-                  role="menuitem"
                   class="block w-full cursor-pointer border-0 bg-transparent p-4 text-left text-14 text-danger hover:bg-surface-muted"
                   onClick={() => void signOut()}
                 >

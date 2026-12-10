@@ -8,6 +8,10 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   invalid?: boolean;
+  /** 입력 아래에 표시하고 aria-describedby 로 연결할 오류 문구 */
+  error?: string;
+  /** 이미 화면에 그린 오류 요소의 id — error 와 함께 쓰지 않는다 */
+  describedBy?: string;
   rows?: number;
   min?: string;
   max?: string;
@@ -21,10 +25,13 @@ type Props = {
 
 export function Input(props: Props) {
   const id = createUniqueId();
+  const errorId = createUniqueId();
   const type = () => props.type ?? "text";
+  const invalid = () => props.invalid || !!props.error;
+  const describedBy = () => (props.error ? errorId : props.describedBy);
   const controlClass = () =>
     `w-full rounded-card border bg-surface text-body text-ink-1 placeholder:text-ink-2 focus:border-primary focus:bg-surface focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-      props.invalid ? "border-danger" : "border-line"
+      invalid() ? "border-danger" : "border-line"
     }`;
 
   return (
@@ -50,6 +57,8 @@ export function Input(props: Props) {
             required={props.required}
             disabled={props.disabled}
             value={props.value ?? ""}
+            aria-invalid={invalid() ? "true" : undefined}
+            aria-describedby={describedBy()}
             onInput={(event) => props.onInput?.(event.currentTarget.value)}
             onKeyDown={(event) => props.onKeyDown?.(event)}
           />
@@ -64,9 +73,20 @@ export function Input(props: Props) {
           required={props.required}
           disabled={props.disabled}
           value={props.value ?? ""}
+          aria-invalid={invalid() ? "true" : undefined}
+          aria-describedby={describedBy()}
           onInput={(event) => props.onInput?.(event.currentTarget.value)}
           onKeyDown={(event) => props.onKeyDown?.(event)}
         />
+      </Show>
+      <Show when={props.error}>
+        <p
+          id={errorId}
+          class="m-0 text-fine leading-normal text-danger"
+          role="alert"
+        >
+          {props.error}
+        </p>
       </Show>
     </div>
   );

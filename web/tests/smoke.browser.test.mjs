@@ -915,6 +915,55 @@ try {
     await context.close();
   }
 
+  // 1-13) 필수 입력 오류는 aria-invalid·aria-describedby 로 연결된다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, { ...MEMBER, phone: null, affiliation: null });
+    await page.goto(new URL("signup/profile", base).href);
+    await page.locator(".profile-form").waitFor();
+    // 네이티브 required 는 통과하지만 앱 검증에서 걸리는 값 — 이름 공백, 짧은 전화번호.
+    await page.getByLabel("이름 *").fill("   ");
+    await page.getByLabel("휴대폰 번호 *").fill("123");
+    await page.getByLabel("지부 *").selectOption("청년지부");
+    await page.getByLabel("지회 *").selectOption("서울");
+    await page.getByLabel("모둠 *").selectOption("동부");
+    await page.getByRole("button", { name: /저장/ }).click();
+    await page.getByText("이름을 입력해 주세요").waitFor();
+    const name = page.getByLabel("이름 *");
+    assert.equal(await name.getAttribute("aria-invalid"), "true");
+    const describedBy = await name.getAttribute("aria-describedby");
+    assert.ok(describedBy, "오류 설명과 연결되어야 한다");
+    assert.ok(
+      (await page.locator(`#${describedBy}`).innerText()).length > 0,
+      "오류 설명 요소가 비어 있으면 안 된다",
+    );
+    console.log("PASS form errors are linked with aria attributes");
+    await context.close();
+  }
+
+  // 1-14) 계정 메뉴는 ArrowDown 으로 열고 첫 항목으로 포커스를 옮긴다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    const trigger = page.getByRole("button", { name: /계정 메뉴/ });
+    await trigger.waitFor();
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    await page
+      .getByRole("link", { name: "내 정보", exact: true })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.textContent?.trim()),
+      "내 정보",
+      "ArrowDown 은 첫 항목으로 포커스를 옮겨야 한다",
+    );
+    console.log("PASS account menu supports ArrowDown focus");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({
@@ -1963,7 +2012,7 @@ try {
     const nav = page.getByRole("navigation", { name: "주 메뉴" });
     assert.equal(await nav.getByRole("link", { name: "대여 관리" }).count(), 0);
     await page.getByRole("button", { name: /계정 메뉴/ }).click();
-    await page.getByRole("menuitem", { name: "대여 관리" }).waitFor();
+    await page.getByRole("group", { name: "계정 메뉴" }).getByRole("link", { name: "대여 관리" }).waitFor();
     await mobile.close();
 
     const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -1976,7 +2025,10 @@ try {
       .waitFor();
     await deskPage.getByRole("button", { name: /계정 메뉴/ }).click();
     assert.equal(
-      await deskPage.getByRole("menuitem", { name: "대여 관리" }).count(),
+      await deskPage
+        .getByRole("group", { name: "계정 메뉴" })
+        .getByRole("link", { name: "대여 관리" })
+        .count(),
       0,
     );
     await desktop.close();
@@ -2104,10 +2156,14 @@ try {
     const trigger = page.getByRole("button", { name: /계정 메뉴/ });
     assert.equal(await trigger.locator("svg").first().isVisible(), true);
     await trigger.click();
-    await page.getByRole("menuitem", { name: "로그아웃" }).waitFor();
+    await page
+      .getByRole("group", { name: "계정 메뉴" })
+      .getByRole("button", { name: "로그아웃" })
+      .waitFor();
     await page.keyboard.press("Escape");
     await page
-      .getByRole("menuitem", { name: "로그아웃" })
+      .getByRole("group", { name: "계정 메뉴" })
+      .getByRole("button", { name: "로그아웃" })
       .waitFor({ state: "detached" });
     assert.equal(
       await page.evaluate(() =>

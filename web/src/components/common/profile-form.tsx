@@ -216,17 +216,13 @@ export function ProfileForm(props: Props) {
           label="이름 *"
           required
           invalid={!!nameError()}
+          error={nameError()}
           value={name()}
           onInput={(value) => {
             setName(value);
             if (value.trim()) setNameError("");
           }}
         />
-        <Show when={nameError()}>
-          <p class="m-0 text-fine leading-normal text-danger" role="alert">
-            {nameError()}
-          </p>
-        </Show>
       </div>
 
       <div class="flex flex-col gap-2">
@@ -237,17 +233,13 @@ export function ProfileForm(props: Props) {
           placeholder="010-1234-5678"
           required
           invalid={!!phoneError()}
+          error={phoneError()}
           value={phone()}
           onInput={(value) => {
             setPhone(value);
             if (value.trim()) setPhoneError("");
           }}
         />
-        <Show when={phoneError()}>
-          <p class="m-0 text-fine leading-normal text-danger" role="alert">
-            {phoneError()}
-          </p>
-        </Show>
       </div>
 
       <div class="flex flex-col gap-2">
@@ -258,13 +250,9 @@ export function ProfileForm(props: Props) {
           options={DIVISIONS}
           value={division()}
           invalid={!!divisionError()}
+          error={divisionError()}
           onChange={changeDivision}
         />
-        <Show when={divisionError()}>
-          <p class="m-0 text-fine leading-normal text-danger" role="alert">
-            {divisionError()}
-          </p>
-        </Show>
       </div>
 
       <div class="grid grid-cols-2 items-start gap-2">
@@ -281,13 +269,9 @@ export function ProfileForm(props: Props) {
                   value={branch()}
                   disabled={!division()}
                   invalid={!!branchError()}
+                  error={branchError()}
                   onChange={changeBranch}
                 />
-                <Show when={branchError()}>
-                  <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                    {branchError()}
-                  </p>
-                </Show>
               </div>
 
               <div class="flex min-w-0 flex-col gap-2">
@@ -301,13 +285,9 @@ export function ProfileForm(props: Props) {
                   value={group()}
                   disabled={!division() || !branch()}
                   invalid={!!groupError()}
+                  error={groupError()}
                   onChange={changeGroup}
                 />
-                <Show when={groupError()}>
-                  <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                    {groupError()}
-                  </p>
-                </Show>
               </div>
             </>
           }
@@ -319,14 +299,10 @@ export function ProfileForm(props: Props) {
               placeholder="예: 서울"
               maxlength={AFFILIATION_PART_MAX}
               invalid={!!branchError()}
+              error={branchError()}
               value={customBranch()}
               onInput={changeCustomBranch}
             />
-            <Show when={branchError()}>
-              <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                {branchError()}
-              </p>
-            </Show>
           </div>
 
           <div class="flex min-w-0 flex-col gap-2">
@@ -336,14 +312,10 @@ export function ProfileForm(props: Props) {
               placeholder="예: 동부"
               maxlength={AFFILIATION_PART_MAX}
               invalid={!!groupError()}
+              error={groupError()}
               value={customGroup()}
               onInput={changeCustomGroup}
             />
-            <Show when={groupError()}>
-              <p class="m-0 text-fine leading-normal text-danger" role="alert">
-                {groupError()}
-              </p>
-            </Show>
           </div>
         </Show>
       </div>
