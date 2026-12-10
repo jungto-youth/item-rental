@@ -101,7 +101,7 @@ itemsRoute.get("/", async (c) => {
     total,
     matched,
     summary,
-    // 종료 판정은 필터를 모두 적용한 수(matched)로 — total 은 필터와 무관하다
+    // 종료 판정은 필터를 모두 적용한 수(matched)로 — total 은 state·category 와 무관하다
     hasMore: offset + items.length < matched,
   };
   return c.json(body);

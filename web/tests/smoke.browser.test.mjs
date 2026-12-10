@@ -831,6 +831,90 @@ try {
     await context.close();
   }
 
+  // 1-12) 관리자 목록은 서버 검색·상태 필터·페이지네이션을 쓰고, 늦은 응답을 버린다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const adminRequests = [];
+    await mockApi(page, ADMIN);
+    await page.route("**/api/admin/items**", async (route) => {
+      const url = new URL(route.request().url());
+      const params = url.searchParams;
+      adminRequests.push(params);
+      const q = params.get("q") ?? "";
+      const offset = Number(params.get("offset") ?? 0);
+      // 검색 중에는 한 페이지만, 전체 목록은 3페이지까지 — 자동 페이지 이동을 검증한다.
+      const hasMore = q ? false : offset + 1 < 3;
+      if (q === "느림") await new Promise((resolve) => setTimeout(resolve, 600));
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              ...ITEMS[0],
+              id: offset + 1,
+              name: q ? `검색:${q}` : `전체:${offset}`,
+            },
+          ],
+          total: q ? 1 : 3,
+          matched: q ? 1 : 3,
+          summary: { types: 3, available: 3, rented: 0, repair: 0 },
+          hasMore,
+        },
+      });
+    });
+    const waitForParams = async (predicate, timeout = 3000) => {
+      const started = Date.now();
+      while (Date.now() - started < timeout) {
+        if (adminRequests.some(predicate)) return true;
+        await page.waitForTimeout(50);
+      }
+      return false;
+    };
+
+    await page.goto(base);
+    await page.getByText("전체:0", { exact: true }).waitFor();
+    assert.ok(
+      await waitForParams((params) => params.get("offset") === "1"),
+      "다음 페이지를 offset=1 로 요청해야 한다",
+    );
+
+    await page.getByLabel("물품 검색").fill("텐트");
+    assert.ok(
+      await waitForParams(
+        (params) => params.get("q") === "텐트" && params.get("offset") === "0",
+      ),
+      "검색어 변경은 offset=0 으로 다시 요청해야 한다",
+    );
+
+    await page
+      .getByRole("group", { name: "물품 상태 필터" })
+      .getByRole("button", { name: "수리 중" })
+      .click();
+    assert.ok(
+      await waitForParams(
+        (params) =>
+          params.get("q") === "텐트" &&
+          params.get("state") === "repair" &&
+          params.get("offset") === "0",
+      ),
+      "상태 필터도 서버로 보내고 offset 을 초기화해야 한다",
+    );
+
+    // 늦은 응답(느림)이 최신 응답(빠름)을 덮어쓰지 않아야 한다.
+    await page.getByLabel("물품 검색").fill("느림");
+    await page.waitForTimeout(100);
+    await page.getByLabel("물품 검색").fill("빠름");
+    await page.getByText("검색:빠름", { exact: true }).waitFor();
+    await page.waitForTimeout(800);
+    assert.equal(
+      await page.getByText("검색:느림", { exact: true }).count(),
+      0,
+      "늦은 응답이 최신 목록을 덮어쓰면 안 된다",
+    );
+    console.log("PASS admin list searches on the server and ignores stale responses");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({

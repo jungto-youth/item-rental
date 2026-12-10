@@ -127,7 +127,7 @@ const stateWhere = (
 
 export type BrowseList = {
   items: ListItemWithBadge[];
-  // state 필터를 무시한 전체 수 — 관리자 목록의 hasMore 계산용
+  // state 필터를 무시하되 q·category 는 적용한 수 (표시용 — hasMore 는 matched 를 쓴다)
   total: number;
   // 실제로 적용된 필터(state·category·text)를 모두 통과한 수 — hasMore 계산용.
   // total 은 필터와 무관하므로 페이지네이션 종료 판정에 쓰면 안 된다(무한 루프).

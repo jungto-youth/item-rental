@@ -94,12 +94,26 @@ adminItemsRoute.get("/", async (c) => {
   const db: Sql = getDb(c.env);
   const limit = clampInt(c.req.query("limit"), 500, 1, 1000);
   const offset = clampInt(c.req.query("offset"), 0, 0, 100_000);
+  // 검색어·상태는 회원 목록과 같은 서버 필터를 쓴다 — 1000건을 받아 클라이언트에서
+  // 거르면 그보다 많은 물품을 찾을 수 없다.
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length > 512) return c.json({ error: "query_too_long" }, 400);
+  const stateRaw = c.req.query("state");
+  const state =
+    stateRaw === "rented" ||
+    stateRaw === "available" ||
+    stateRaw === "reserved" ||
+    stateRaw === "repair"
+      ? stateRaw
+      : null;
   const categoryRaw = c.req.query("category") ?? "";
   const category =
     categoryRaw === "none" || /^\d+$/.test(categoryRaw) ? categoryRaw : null;
   const { items, total, matched, summary } = await listItems(db, {
     limit,
     offset,
+    q,
+    state,
     category,
     withCategories: true,
     includeRetired: true,

@@ -51,8 +51,9 @@ export function ItemExplorer(props: {
 
   const [adminItems, setAdminItems] = createSignal<Item[]>([]);
   const [adminLoading, setAdminLoading] = createSignal(false);
+  const [adminLoadingMore, setAdminLoadingMore] = createSignal(false);
+  const [adminHasMore, setAdminHasMore] = createSignal(false);
   const [adminError, setAdminError] = createSignal("");
-  const [truncated, setTruncated] = createSignal(false);
   const [shown, setShown] = createSignal(PAGE_SIZE);
 
   let fetchGen = 0;
@@ -97,41 +98,42 @@ export function ItemExplorer(props: {
     }
   };
 
-  const loadAdmin = async () => {
-    const gen = ++adminGen;
-    setAdminLoading(true);
-    setAdminError("");
-    try {
-      const listRes = await api<ItemListResponse>("/api/admin/items?limit=1000");
-      if (gen !== adminGen || !untrack(isAdmin)) return;
-      setAdminItems(listRes.items);
-      setTruncated(listRes.hasMore === true);
-      setShown(PAGE_SIZE);
-    } catch (err) {
-      if (gen !== adminGen || !untrack(isAdmin)) return;
-      setAdminError(
-        errorText(err, "물품 목록을 불러오지 못했습니다"),
-      );
-    } finally {
-      if (gen === adminGen && untrack(isAdmin)) setAdminLoading(false);
-    }
+  const adminUrl = (offset: number) => {
+    const params = new URLSearchParams({
+      limit: String(PAGE_SIZE),
+      offset: String(offset),
+    });
+    const q = props.q.trim();
+    if (q) params.set("q", q);
+    const state = stateParam();
+    if (state) params.set("state", state);
+    return `/api/admin/items?${params.toString()}`;
   };
 
-  const adminQueryMatches = createMemo(() => {
-    const q = props.q.trim().toLowerCase();
-    if (!q) return adminItems();
-    return adminItems().filter((item) => {
-      const cats = item.categories ?? [];
-      const hay = `${item.name} ${item.location ?? ""} ${item.description ?? ""} ${cats
-        .map((c) => c.name)
-        .join(" ")}`;
-      return hay.toLowerCase().includes(q);
-    });
-  });
-
-  const adminVisible = createMemo(() =>
-    adminQueryMatches().filter((item) => matchesTab(item)),
-  );
+  const loadAdmin = async (offset = 0, append = false) => {
+    const gen = ++adminGen;
+    if (append) setAdminLoadingMore(true);
+    else setAdminLoading(true);
+    setAdminError("");
+    try {
+      const res = await api<ItemListResponse>(adminUrl(offset));
+      if (gen !== adminGen || !untrack(isAdmin)) return;
+      setAdminItems(append ? [...adminItems(), ...res.items] : res.items);
+      setAdminHasMore(res.hasMore);
+    } catch (err) {
+      if (gen !== adminGen || !untrack(isAdmin)) return;
+      if (append) setNoticeMsg("더 불러오지 못했습니다 — 다시 시도해 주세요");
+      else
+        setAdminError(
+          errorText(err, "물품 목록을 불러오지 못했습니다"),
+        );
+    } finally {
+      if (gen === adminGen && untrack(isAdmin)) {
+        setAdminLoading(false);
+        setAdminLoadingMore(false);
+      }
+    }
+  };
 
   const stateParam = () => (props.tab === "all" ? null : props.tab);
 
@@ -216,15 +218,22 @@ export function ItemExplorer(props: {
   const canAutoLoad = () => {
     // loading 은 회원 목록(fetchItems)만 내린다. 관리자는 이 값이 계속 true 라
     // 그대로 두면 자동 로드가 영영 막힌다 — 회원일 때만 본다.
-    if ((!isAdmin() && loading()) || loadingMore() || adminLoading() || noticeMsg())
+    if (
+      (!isAdmin() && loading()) ||
+      loadingMore() ||
+      adminLoading() ||
+      adminLoadingMore() ||
+      noticeMsg()
+    )
       return false;
-    if (isAdmin()) return shown() < adminVisible().length;
+    if (isAdmin()) return !adminError() && adminHasMore();
     if (props.q)
       return items().filter((item) => matchesTab(item)).length > shown();
     return hasMore();
   };
 
-  const listSize = () => shown() + items().length;
+  const listSize = () =>
+    isAdmin() ? adminItems().length : shown() + items().length;
 
   // 관찰을 다시 걸면 현재 교차 상태로 콜백이 한 번 더 온다 — 목록이 화면을
   // 다 채우지 못해 센티넬이 계속 보이는 경우에도 이어서 불러오기 위해서다.
@@ -328,7 +337,8 @@ export function ItemExplorer(props: {
       }
       untrack(() => {
         setShown(PAGE_SIZE);
-        if (!isAdmin()) scheduleFetch();
+        if (isAdmin()) void loadAdmin(0, false);
+        else scheduleFetch();
       });
     },
   );
@@ -342,7 +352,9 @@ export function ItemExplorer(props: {
       }
       untrack(() => {
         setShown(PAGE_SIZE);
-        if (!isAdmin() && !props.q) {
+        if (isAdmin()) {
+          void loadAdmin(0, false);
+        } else if (!props.q) {
           setItems([]);
           setLoading(true);
           void fetchItems();
@@ -421,7 +433,7 @@ export function ItemExplorer(props: {
           role="status"
           aria-live="polite"
         >
-          <Show when={loadingMore()}>
+          <Show when={loadingMore() || adminLoadingMore()}>
             <span class="inline-flex items-center gap-1 text-body font-medium text-ink-2">
               <span
                 class="size-3.5 animate-[spin_0.6s_linear_infinite] rounded-full border-2 border-current border-r-transparent"
@@ -436,7 +448,11 @@ export function ItemExplorer(props: {
   );
 
   const moreItems = async () => {
-    if (isAdmin() || props.q) {
+    if (isAdmin()) {
+      await loadAdmin(adminItems().length, true);
+      return;
+    }
+    if (props.q) {
       setShown(shown() + PAGE_SIZE);
       return;
     }
@@ -504,7 +520,7 @@ export function ItemExplorer(props: {
   };
 
   const renderAdmin = () => {
-    const visible = () => adminVisible();
+    const visible = () => adminItems();
     return (
       <>
         <Show when={adminLoading()}>{renderSkeleton()}</Show>
@@ -535,15 +551,7 @@ export function ItemExplorer(props: {
           )}
         </Show>
         <Show when={!adminLoading() && !adminError() && visible().length > 0}>
-          <Show when={truncated()}>
-            <p class="mb-4 text-fine leading-normal text-ink-2">
-              1000건까지만 불러왔습니다 — 목록이 잘렸을 수 있습니다
-            </p>
-          </Show>
-          {renderGrid(
-            () => visible().slice(0, shown()),
-            () => shown() < visible().length,
-          )}
+          {renderGrid(visible, () => adminHasMore())}
         </Show>
       </>
     );
