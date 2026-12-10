@@ -24,6 +24,7 @@ import { Notice } from "../components/ui/notice";
 import { PageHeader } from "../components/ui/page-header";
 import { QuantityStepper } from "../components/ui/quantity-stepper";
 import { Skeleton } from "../components/ui/skeleton";
+import { TextButton } from "../components/ui/text-button";
 import { ImageIcon } from "../components/icons";
 import { RentalPeriodPicker } from "../components/features/rental/rental-period-picker";
 import { confirmDialog } from "../utils/confirm";
@@ -82,6 +83,9 @@ function submitErrorText(error: unknown): string {
 
 export default function Cart() {
   const [items, setItems] = createSignal<Map<number, Item | null>>(new Map());
+  const [loadFailures, setLoadFailures] = createSignal<
+    Map<number, "missing" | "error">
+  >(new Map());
   const [loading, setLoading] = createSignal(true);
   const [loadError, setLoadError] = createSignal("");
   const [memo, setMemo] = createSignal("");
@@ -112,6 +116,7 @@ export default function Cart() {
     const target = cart.lines();
     if (target.length === 0) {
       setItems(new Map());
+      setLoadFailures(new Map());
       setLoading(false);
       setLoadError("");
       return;
@@ -128,6 +133,7 @@ export default function Cart() {
     if (gen !== loadGen) return;
 
     const next = new Map<number, Item | null>();
+    const failures = new Map<number, "missing" | "error">();
     let networkFailures = 0;
     outcomes.forEach((outcome, index) => {
       const line = target[index];
@@ -135,11 +141,13 @@ export default function Cart() {
       if (outcome.status === "fulfilled") {
         next.set(line.itemId, outcome.value[1]);
       } else {
-        // 404 는 삭제·권한 변경이다. 그 외(네트워크·5xx)는 잠시 뒤 다시 시도할 수 있다.
-        if (!(outcome.reason instanceof ApiError && outcome.reason.status === 404)) {
-          networkFailures += 1;
-        }
+        // 404 는 삭제·권한 변경이다. 그 외(네트워크·5xx)는 상태를 확정할 수 없으므로
+        // '삭제된 물품'으로 표시하지 않고 다시 시도할 수 있게 남긴다.
+        const missing =
+          outcome.reason instanceof ApiError && outcome.reason.status === 404;
+        if (!missing) networkFailures += 1;
         next.set(line.itemId, null);
+        failures.set(line.itemId, missing ? "missing" : "error");
       }
     });
 
@@ -152,6 +160,7 @@ export default function Cart() {
     }
 
     setItems(next);
+    setLoadFailures(failures);
     setLoading(false);
     renderedOnce = true;
     if (networkFailures > 0 && networkFailures === target.length) {
@@ -177,6 +186,7 @@ export default function Cart() {
     if (!item) {
       return {
         item: null,
+        failure: loadFailures().get(line.itemId),
         max: 0,
         now: 0,
         wait: 0,
@@ -187,6 +197,7 @@ export default function Cart() {
     const available = availableQty(item);
     return {
       item,
+      failure: undefined,
       max,
       now: Math.min(line.qty, available),
       wait: Math.max(0, line.qty - available),
@@ -512,9 +523,24 @@ export default function Cart() {
                             <Show
                               when={view().item}
                               fallback={
-                                <p class="m-0 text-body font-semibold tracking-tight text-ink-1">
-                                  삭제되었거나 볼 수 없는 물품
-                                </p>
+                                <Show
+                                  when={view().failure === "error"}
+                                  fallback={
+                                    <p class="m-0 text-body font-semibold tracking-tight text-ink-1">
+                                      삭제되었거나 볼 수 없는 물품
+                                    </p>
+                                  }
+                                >
+                                  <p class="m-0 text-body font-semibold tracking-tight text-ink-1">
+                                    물품 정보를 불러오지 못했습니다
+                                  </p>
+                                  <TextButton
+                                    class="mt-1"
+                                    onClick={() => void load(true)}
+                                  >
+                                    다시 시도
+                                  </TextButton>
+                                </Show>
                               }
                             >
                               {(item) => (
@@ -552,7 +578,7 @@ export default function Cart() {
                               </p>
                             </Show>
 
-                            <Show when={!view().active}>
+                            <Show when={!view().failure && !view().active}>
                               <p class="mt-2 text-fine leading-normal text-danger">
                                 지금은 신청할 수 없습니다 — 빼거나 나중에 다시
                                 담아 주세요.

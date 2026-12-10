@@ -741,6 +741,46 @@ try {
     await context.close();
   }
 
+  // 1-9) 장바구니에서 404(삭제)와 5xx(일시 오류)를 구분하고, 실패한 줄만 다시 시도한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    let serverError = true;
+    await mockApi(page, MEMBER);
+    await page.route("**/api/items/101", (route) =>
+      route.fulfill({ status: 404, json: { error: "not_found" } }),
+    );
+    await page.route("**/api/items/102", (route) =>
+      serverError
+        ? route.fulfill({ status: 500, json: { error: "internal" } })
+        : route.fulfill({ json: { item: ITEMS[1] } }),
+    );
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "item-rental:cart:v1:member",
+        JSON.stringify([
+          { itemId: 101, qty: 1 },
+          { itemId: 102, qty: 1 },
+        ]),
+      );
+    });
+    await page.goto(new URL("cart", base).href);
+    await page.getByRole("heading", { level: 1, name: "장바구니" }).waitFor();
+    await page.getByText("삭제되었거나 볼 수 없는 물품").waitFor();
+    assert.equal(
+      await page.getByText("삭제되었거나 볼 수 없는 물품").count(),
+      1,
+      "5xx 를 삭제된 물품으로 표시하면 안 된다",
+    );
+    await page.getByText("물품 정보를 불러오지 못했습니다").waitFor();
+
+    serverError = false;
+    await page.getByRole("button", { name: "다시 시도" }).click();
+    await page.getByText("주차콘", { exact: true }).waitFor();
+    console.log("PASS cart distinguishes 404 from 5xx and retries");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({
