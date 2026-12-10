@@ -687,6 +687,60 @@ try {
     await context.close();
   }
 
+  // 1-7) 같은 경로에서 query 만 바뀌면 화면 상태도 URL 을 따라 초기화된다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("/?q=텐트&state=available", base).href);
+    const search = page.getByLabel("물품 검색");
+    await search.waitFor();
+    assert.equal(await search.inputValue(), "텐트");
+    await page
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "물품 현황" })
+      .click();
+    await page.waitForURL((url) => url.pathname === "/" && url.search === "");
+    assert.equal(await search.inputValue(), "", "검색어가 URL 변경 뒤 남으면 안 된다");
+    assert.equal(
+      await page
+        .getByRole("group", { name: "물품 상태 필터" })
+        .getByRole("button", { name: "전체" })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    console.log("PASS same-route query change resets home state");
+    await context.close();
+  }
+
+  // 1-8) 관리자 목록도 같은 경로의 query 변경을 따라간다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    await page.goto(new URL("admin/reservations?status=overdue", base).href);
+    await page.getByRole("heading", { level: 1, name: "대여 관리" }).waitFor();
+    const filter = page.getByRole("group", { name: "상태 필터" });
+    assert.equal(
+      await filter.getByRole("button", { name: "기한 지남" }).getAttribute("aria-pressed"),
+      "true",
+    );
+    await page
+      .getByRole("navigation", { name: "주 메뉴" })
+      .getByRole("link", { name: "대여 관리" })
+      .click();
+    await page.waitForURL(
+      (url) => url.pathname === "/admin/reservations" && url.search === "",
+    );
+    assert.equal(
+      await filter.getByRole("button", { name: "전체" }).getAttribute("aria-pressed"),
+      "true",
+      "필터가 URL 변경 뒤 남으면 안 된다",
+    );
+    console.log("PASS same-route query change resets admin filter");
+    await context.close();
+  }
+
   // 2) 모든 화면이 렌더되고 콘솔 오류가 없다.
   for (const screen of SCREENS) {
     const context = await browser.newContext({

@@ -108,6 +108,7 @@ export function Shell() {
         }`}
       >
         <Show
+          keyed
           when={match()}
           fallback={
             <div
@@ -121,8 +122,8 @@ export function Shell() {
         >
           {(current) => (
             <Dynamic
-              component={current().route.component}
-              params={current().params}
+              component={current.route.component}
+              params={current.params}
             />
           )}
         </Show>
