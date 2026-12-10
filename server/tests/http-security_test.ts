@@ -102,6 +102,32 @@ test("API security: Google sign-in requires verified email before allow-list/dom
   } finally { db.close(); }
 });
 
+test("photo upload endpoints reject non-multipart bodies with 400", async () => {
+  const { db, request, member } = httpFixture();
+  try {
+    const user = await member("user");
+    const admin = await member("admin", "admin");
+    for (const [path, cookie] of [
+      ["/api/reservations/1/photos", user],
+      ["/api/admin/items/1/photos", admin],
+      ["/api/admin/reservations/1/photos", admin],
+    ] as const) {
+      const res = await request(path, {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: TEST_ORIGIN,
+          "content-type": "application/json",
+        },
+        body: '{"x":1}',
+      });
+      assertEquals(res.status, 400, path);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test("API security: photo upload verifies permission and detected MIME; authenticated photo GET scopes R2 and stays private", async () => {
   const { db, request, cookie, objects } = httpFixture();
   try {

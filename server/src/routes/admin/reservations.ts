@@ -323,7 +323,8 @@ adminReservationsRoute.post("/:id/photos", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad_id" }, 400);
 
-  const form = await c.req.formData();
+  const form = await c.req.formData().catch(() => null);
+  if (!form) return c.json({ error: "multipart_required" }, 400);
   const file = form.get("file") as unknown;
   if (!(file instanceof File)) return c.json({ error: "file 필드 필요" }, 400);
   const checked = await validatePhotoFile(file);
