@@ -3,6 +3,7 @@ import type { Bindings, Variables } from "../../types";
 import { getDb, type Sql } from "../../db";
 import { requireAdmin } from "../../middleware/auth";
 import { embedItem } from "../../embedding";
+import { listItemsForReembed } from "../../services/items.service";
 
 // 전 물품 임베딩 백필 (admin 전용)
 // Workers AI는 워커 밖(스크립트)에서 호출할 수 없어 옛 scripts/reembed.ts를 대체한다.
@@ -34,21 +35,17 @@ adminReembedRoute.post("/", async (c) => {
     Number.isInteger(body.after) && (body.after as number) >= 0
       ? (body.after as number)
       : 0;
+  const all = body.all === true;
   const db: Sql = getDb(c.env);
-  const targets = (await db.query(
-    `SELECT id FROM items
-      WHERE id > ?1 AND lifecycle <> 'retired' ${body.all ? "" : "AND embedding IS NULL"}
-      ORDER BY id LIMIT ${EMBEDS_PER_CALL}`,
-    [after],
-  )) as { id: number }[];
+  const targets = await listItemsForReembed(db, after, all, EMBEDS_PER_CALL);
 
-  for (const { id } of targets) {
+  for (const id of targets) {
     // embedItem은 실패를 삼키고 로그만 남긴다 — 실패한 건(기본 모드)은 embedding이
     // NULL로 남아 다음 호출의 대상이 된다
     await embedItem(c.env, db, id);
   }
 
-  const nextAfter = targets.at(-1)?.id ?? null;
+  const nextAfter = targets.at(-1) ?? null;
   return c.json({
     processed: targets.length,
     // LIMIT를 채웠으면 뒤에 더 있을 수 있다 — 채우지 못했으면 끝

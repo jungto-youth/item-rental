@@ -15,6 +15,19 @@ export async function listMembers(db: Sql): Promise<AdminMember[]> {
   )) as AdminMember[];
 }
 
+// ===== 프로필 =====
+// 이름·연락처·소속 저장 — 라우트는 형식 검증만 하고 SQL 은 여기서 쓴다.
+export async function updateMemberProfile(
+  db: Sql,
+  memberId: string,
+  profile: { name: string; phone: string; affiliation: string },
+): Promise<void> {
+  await db.query(
+    "UPDATE members SET name = ?2, phone = ?3, affiliation = ?4 WHERE id = ?1",
+    [memberId, profile.name, profile.phone, profile.affiliation],
+  );
+}
+
 // 탈퇴 결과 — last_admin: 마지막 관리자 보호 (409)
 export type WithdrawResult =
   | { ok: true }

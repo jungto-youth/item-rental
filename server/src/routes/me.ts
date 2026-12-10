@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import type { Bindings, Variables } from '../types'
-import { getDb, type Sql } from '../db'
+import { getDb } from '../db'
 import { requireAuth } from '../middleware/auth'
+import { updateMemberProfile } from '../services/members.service'
 import { formatAffiliation, isValidAffiliation } from '../../../shared/affiliation'
 
 // 프로필 입력(최초 1회) + 내 정보
@@ -27,12 +28,10 @@ meRoute.put('/', requireAuth, async (c) => {
   if (!isValidAffiliation(division, branch, group))
     return c.json({ error: '지부·지회·모둠을 정확히 입력해 주세요' }, 400)
 
-  const db: Sql = getDb(c.env)
-  await db.query('UPDATE members SET name = ?2, phone = ?3, affiliation = ?4 WHERE id = ?1', [
-    user.id,
+  await updateMemberProfile(getDb(c.env), user.id, {
     name,
     phone,
-    formatAffiliation(division, branch, group),
-  ])
+    affiliation: formatAffiliation(division, branch, group),
+  })
   return c.json({ ok: true })
 })

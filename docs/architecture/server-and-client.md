@@ -49,6 +49,8 @@ server/scripts/         — 시드·시트 반영 SQL 생성기, 로컬 개발 �
 ## 레이어 규칙
 
 - **SQL은 `server/src/services/`에만 둔다.** 라우트는 HTTP 파싱·검증·응답만 한다.
+  `server/tests/layer-rules_test.ts`가 라우트의 `db.query`/`db.batch`를 검출해 CI에서 막는다
+  (편집기 보조용 ast-grep 규칙은 `rules/ast-grep-rules/`에 남아 있다).
 - **계약은 `shared/api-types.ts`가 소유한다.** 서버 응답 타입과 웹 소비 타입을 한 곳에서
   정의해 드리프트를 컴파일 타임에 잡는다. `SessionUser`, 관리자 물품, 목록 envelope
   (`ItemListResponse`·`ItemSearchResponse`)도 같은 파일이 소유한다.

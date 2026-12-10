@@ -54,6 +54,35 @@ type AdminItemRow = Omit<AdminItem, "categories"> & { categories: unknown };
 
 // ===== 공개 조회 () =====
 
+// 알림 메시지에 쓰는 물품 이름 — 물품이 없으면 null. 라우트는 SQL 없이 이 함수만 부른다.
+export async function getItemName(
+  db: Sql,
+  itemId: number,
+): Promise<string | null> {
+  const [row] = (await db.query<{ name: string }>(
+    `SELECT name FROM items WHERE id = ?1`,
+    [itemId],
+  ));
+  return row?.name ?? null;
+}
+
+// 임베딩 백필 대상 id — all 이면 전체, 아니면 아직 임베딩이 없는 물품만.
+// 대상 수는 라우트가 정한다(무료 플랜 서브리퀘스트 한도).
+export async function listItemsForReembed(
+  db: Sql,
+  after: number,
+  all: boolean,
+  limit: number,
+): Promise<number[]> {
+  const rows = await db.query<{ id: number }>(
+    `SELECT id FROM items
+      WHERE id > ?1 AND lifecycle <> 'retired' ${all ? "" : "AND embedding IS NULL"}
+      ORDER BY id LIMIT ?2`,
+    [after, limit],
+  );
+  return rows.map((row) => row.id);
+}
+
 // 상세 페이지 — 설명·수량 + 현재 대여 중 수량(active_now)
 export async function getItemDetail(
   db: Sql,

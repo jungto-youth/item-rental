@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Bindings, Variables } from "../types";
 import { runInBackground } from "../background";
 import { getDb, type Sql } from "../db";
+import { getItemName } from "../services/items.service";
 import { requireAuth } from "../middleware/auth";
 import { validatePhotoFile } from "../photo-upload";
 import { MAX_RETURN_PHOTOS } from "../../../shared/photo-limits";
@@ -54,12 +55,9 @@ export const reservationsRoute = new Hono<{
 reservationsRoute.use("*", requireAuth);
 
 // 알림에 필요한 물품 이름 — 응답 경로에서 읽지 않고 백그라운드에서 조회한다.
+// SQL 은 items.service 가 소유한다.
 async function loadItemName(db: Sql, itemId: number): Promise<string> {
-  const [item] = (await db.query(
-    `SELECT name FROM items WHERE id = ?1`,
-    [itemId],
-  )) as { name: string }[];
-  return item?.name ?? `물품 #${itemId}`;
+  return (await getItemName(db, itemId)) ?? `물품 #${itemId}`;
 }
 
 // 신청 — 가용 검사는 reservations.service.createReservation에 위임
