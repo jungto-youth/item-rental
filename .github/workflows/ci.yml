@@ -32,6 +32,10 @@ jobs:
       - name: Browser smoke + axe accessibility
         run: npm run test:web
 
+      # 사진 리사이즈·썸네일·회전 파이프라인도 같은 Chromium으로 검증한다.
+      - name: Browser photo pipeline
+        run: npm run test:photos
+
       # 기준선 비교는 환경(브라우저/OS)에 민감해 로컬에서 한다. CI는 결과 PNG만 보관한다.
       - name: Upload visual screenshots
         if: always()
