@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth";
 import { searchHybrid, listItems } from "../services/search.service";
 import { getItemDetail } from "../services/items.service";
 import { availabilityBadgeOf } from "../../../shared/stock";
+import type { ItemListResponse, ItemSearchResponse } from "../../../shared/api-types";
 
 // GET /api/items, /api/items/:id (활성 회원 전용)
 export const itemsRoute = new Hono<{
@@ -67,7 +68,8 @@ itemsRoute.get("/", async (c) => {
     // 분류는 목록 행의 '분류' 칸이 쓰므로 회원 응답에도 얹는다 (이슈 #12 §6.1).
     // 태그는 민감 정보가 아니고, 행 렌더가 관리자/회원에 따라 갈리지 않게 한다.
     const { items, similar } = await searchHybrid(c.env, db, q, { withCategories: true });
-    return c.json({ items, similar });
+    const body: ItemSearchResponse = { items, similar };
+    return c.json(body);
   }
 
   // 탐색 — 전체 목록을 OFFSET/LIMIT 으로 나눠 내린다 (홈 무한스크롤)
@@ -94,14 +96,15 @@ itemsRoute.get("/", async (c) => {
     // 분류 칸은 회원 목록에서도 보인다 — 행 모양을 관리자/회원이 공유한다
     withCategories: true,
   });
-  return c.json({
+  const body: ItemListResponse = {
     items,
     total,
     matched,
     summary,
     // 종료 판정은 필터를 모두 적용한 수(matched)로 — total 은 필터와 무관하다
     hasMore: offset + items.length < matched,
-  });
+  };
+  return c.json(body);
 });
 
 // 상세 — 설명·수량 + 현재 대여 중 수량 (회원 정보 제외)

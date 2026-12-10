@@ -103,9 +103,9 @@ export function badgeFor(it: StockLike): {
   return { kind: "unavailable", label: "신청 마감" };
 }
 
-// API 가 내리는 가용 배지 — 모든 물품이 대여 대상이다.
+// API 가 내리는 가용 배지 — 모든 물품이 대여 대상이므로 항상 하나를 고른다.
 // 목록·검색·상세가 모두 이 함수를 쓴다.
-export function availabilityBadgeOf(it: StockLike): AvailabilityBadge | null {
+export function availabilityBadgeOf(it: StockLike): AvailabilityBadge {
   return badgeFor(it).kind;
 }
 

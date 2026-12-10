@@ -12,7 +12,7 @@ import { availabilityBadgeOf } from "../../../shared/stock";
 
 // 배지까지 계산된 목록 행 — 화면(web/src/types.ts Item)과 같은 모양
 export type ListItemWithBadge = ListItemRow & {
-  availability_badge: AvailabilityBadge | null;
+  availability_badge: AvailabilityBadge;
 };
 
 // 목록 SELECT 공용 — 전체 목록/키워드/의미가 같은 컬럼을 내려준다 (where 절만 다름)

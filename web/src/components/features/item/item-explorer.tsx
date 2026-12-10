@@ -11,7 +11,7 @@ import {
 import { api } from "../../../api/client";
 import { session } from "../../../context/session";
 import { navigate } from "../../../router";
-import type { Item } from "../../../types";
+import type { Item, ItemListResponse, ItemSearchResponse } from "../../../types";
 import { availableQty, queueCapacity } from "../../../utils/stock";
 import type { JSX } from "@solidjs/web";
 import { Button } from "../../ui/button";
@@ -31,19 +31,6 @@ const TABS: { key: TabKey; label: string }[] = [
 ];
 
 const PAGE_SIZE = 10;
-
-type BrowseResponse = {
-  items: Item[];
-  total: number;
-  matched: number;
-  hasMore: boolean;
-};
-
-type AdminListResponse = {
-  items: Item[];
-  total: number;
-  hasMore: boolean;
-};
 
 export function ItemExplorer(props: {
   q: string;
@@ -114,7 +101,7 @@ export function ItemExplorer(props: {
     setAdminLoading(true);
     setAdminError("");
     try {
-      const listRes = await api<AdminListResponse>("/api/admin/items?limit=1000");
+      const listRes = await api<ItemListResponse>("/api/admin/items?limit=1000");
       if (gen !== adminGen || !untrack(isAdmin)) return;
       setAdminItems(listRes.items);
       setTruncated(listRes.hasMore === true);
@@ -166,13 +153,13 @@ export function ItemExplorer(props: {
     try {
       if (props.q) {
         const params = new URLSearchParams({ q: props.q });
-        const res = await api<{ items: Item[]; similar?: boolean }>(`/api/items?${params}`);
+        const res = await api<ItemSearchResponse>(`/api/items?${params}`);
         if (gen !== fetchGen || untrack(isAdmin)) return;
         setItems(res.items);
-        setSimilarOnly(res.similar === true);
+        setSimilarOnly(res.similar);
         setHasMore(false);
       } else {
-        const res = await api<BrowseResponse>(browseUrl(0));
+        const res = await api<ItemListResponse>(browseUrl(0));
         if (gen !== fetchGen || untrack(isAdmin)) return;
         setItems(res.items);
         setSimilarOnly(false);
@@ -198,7 +185,7 @@ export function ItemExplorer(props: {
     const gen = fetchGen;
     setLoadingMore(true);
     try {
-      const res = await api<BrowseResponse>(browseUrl(items().length));
+      const res = await api<ItemListResponse>(browseUrl(items().length));
       if (gen !== fetchGen || untrack(() => props.q) || untrack(isAdmin)) return;
       setItems([...items(), ...res.items]);
       setHasMore(res.hasMore);

@@ -1,16 +1,9 @@
 import { createSignal } from "solid-js";
 import { api, ApiError } from "../api/client";
-import type { Role } from "../types";
+import type { SessionUser } from "../../../shared/api-types";
 
-export type SessionUser = {
-  id: string;
-  email: string;
-  name: string;
-  phone: string | null;
-  affiliation: string | null;
-  role: Role;
-  deactivated_at: string | null;
-};
+// 세션 사용자 계약은 shared/api-types.ts 가 소유한다 — 서버 미들웨어와 같은 정의.
+export type { SessionUser };
 
 const [user, setUser] = createSignal<SessionUser | null>(null);
 const [unreachable, setUnreachable] = createSignal(false);

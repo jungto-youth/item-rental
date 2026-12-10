@@ -11,7 +11,7 @@ import { confirmDialog } from "../../utils/confirm";
 import { getCategories, resolveCategoryIds } from "../../utils/categories";
 import { makeThumbnail, processPhoto } from "../../utils/photo";
 import { MAX_PHOTOS } from "../../../../shared/photo-limits";
-import type { Item, ItemKind, ItemLifecycle, Photo } from "../../types";
+import type { AdminItem, Item, ItemKind, ItemLifecycle, Photo } from "../../types";
 import { AdminPage } from "../../components/admin/admin-page";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -41,18 +41,6 @@ const EMPTY_FORM: ItemFormModel = {
   lifecycle: "active",
   location: "",
   description: "",
-};
-
-type AdminItemDetail = {
-  id: number;
-  name: string;
-  kind?: ItemKind;
-  total_qty?: number;
-  qty_repair?: number;
-  lifecycle?: ItemLifecycle;
-  location?: string | null;
-  description?: string | null;
-  categories?: { id: number; name: string }[];
 };
 
 // thumb — 업로드할 때 항상 함께 보내는 썸네일. 만들지 못하면 사진을 추가하지 않는다
@@ -141,7 +129,7 @@ export default function AdminItemForm(props: { params: Record<string, string> })
   const loadItem = async (gen: number) => {
     try {
       const [detailRes, publicRes] = await Promise.all([
-        api<{ item: AdminItemDetail }>(`/api/admin/items/${itemId()}`),
+        api<{ item: AdminItem }>(`/api/admin/items/${itemId()}`),
         api<{ item: Item }>(`/api/items/${itemId()}`).catch(() => null),
       ]);
       if (gen !== loadGen) return;

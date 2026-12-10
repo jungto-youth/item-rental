@@ -50,7 +50,8 @@ server/scripts/         — 시드·시트 반영 SQL 생성기, 로컬 개발 �
 
 - **SQL은 `server/src/services/`에만 둔다.** 라우트는 HTTP 파싱·검증·응답만 한다.
 - **계약은 `shared/api-types.ts`가 소유한다.** 서버 응답 타입과 웹 소비 타입을 한 곳에서
-  정의해 드리프트를 컴파일 타임에 잡는다.
+  정의해 드리프트를 컴파일 타임에 잡는다. `SessionUser`, 관리자 물품, 목록 envelope
+  (`ItemListResponse`·`ItemSearchResponse`)도 같은 파일이 소유한다.
 - **웹은 `web/src/api/client.ts`를 통해서만 서버를 호출한다.** 페이지가 `fetch`를 직접
   쓰지 않는다.
 - **권한은 매 요청 다시 확인한다.** `requireAuth`는 JWT를 검증한 뒤 `members`를 조회해

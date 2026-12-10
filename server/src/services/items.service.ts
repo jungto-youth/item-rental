@@ -2,7 +2,7 @@
 // 검색 외 물품 조회·관리에 필요한 모든 쿼리
 import { SQL_NOW, type Sql } from "../db";
 import type { Bindings } from "../types";
-import type { Item } from "../../../shared/api-types";
+import type { AdminItem, Item } from "../../../shared/api-types";
 import { embedItem, uncacheVec } from "../embedding";
 import { ftsDeleteSql, ftsInsertSql, ftsResyncByIds } from "./item-fts.service";
 import { MAX_PHOTOS } from "../../../shared/photo-limits";
@@ -49,18 +49,8 @@ export type ListItemRow = ItemAttrs & {
 type Assert<T extends true> = T;
 type _ListItemRowIsItem = Assert<ListItemRow extends Item ? true : false>;
 
-// 관리자용 Item 행 — categories 는 단건 SQL (=0021 태그 조인)이 채운다
-export type AdminItemRow = {
-  id: number;
-  name: string;
-  description: string | null;
-  lifecycle: string;
-  total_qty: number;
-  qty_repair: number;
-  kind: string;
-  location: string | null;
-  categories: { id: number; name: string }[];
-};
+// 관리자용 Item 행 — categories 는 단건 SQL (=0021 태그 조인)이 JSON 텍스트로 내려준다.
+type AdminItemRow = Omit<AdminItem, "categories"> & { categories: unknown };
 
 // ===== 공개 조회 () =====
 
@@ -108,7 +98,7 @@ export async function getItemDetail(
 export async function getAdminItem(
   db: Sql,
   itemId: number,
-): Promise<AdminItemRow | null> {
+): Promise<AdminItem | null> {
   const rows = (await db.query(
     `SELECT ${ADMIN_ITEM_COLUMNS},
             (SELECT json_group_array(json_object('id', c.id, 'name', c.name))
@@ -119,9 +109,12 @@ export async function getAdminItem(
      LEFT JOIN locations l ON l.id = items.location_id
     WHERE items.id = ?1`,
     [itemId],
-  )) as (AdminItemRow & { categories: unknown })[];
+  )) as AdminItemRow[];
   if (rows.length === 0) return null;
-  return { ...rows[0], categories: parseJsonCol(rows[0].categories) };
+  return {
+    ...rows[0],
+    categories: parseJsonCol<AdminItem["categories"]>(rows[0].categories),
+  };
 }
 
 // 위치 이름 → locations.id. 없으면 만든다. 빈 값이면 null(위치 미지정).

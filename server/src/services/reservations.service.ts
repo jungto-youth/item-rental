@@ -447,6 +447,19 @@ async function transition(
 // 반납 예정일이 지난 대여 중 건이 그다음, 나머지는 최근 신청순이다.
 // 날짜가 없어져 초과 경고(conflict_count)도 없다: 신청 가드가 점유 수량을 직접 세므로
 // 정원 초과 상태 자체가 만들어지지 않는다.
+// 목록 SQL 행 — boolean 식은 0/1 로 오고 return_photos 는 JSON 텍스트라 파싱 전이다.
+// Omit 을 쓰면 AdminReservation 과의 어긋남(필드 추가·삭제)이 tsc 에서 드러난다.
+type AdminReservationRow = Omit<
+  AdminReservation,
+  "return_photos" | "returned_by_member" | "is_overdue" | "approvable"
+> & {
+  returned_by_member: number;
+  is_overdue: number;
+  approvable_pending: number;
+  approvable_reserved: number;
+  return_photos: unknown;
+};
+
 export async function listReservations(
   db: Sql,
   status: string | null,
@@ -457,7 +470,7 @@ export async function listReservations(
     ? `r.status = 'rented' AND r.due_at IS NOT NULL AND r.due_at < ${SQL_NOW}`
     : `(?1 IS NULL OR r.status = ?1)`;
   const params = overdueOnly ? [] : [status];
-  const rows = await db.query(
+  const rows = (await db.query(
     `WITH stock AS (
        SELECT item_id,
               SUM(CASE WHEN status = 'rented'   THEN qty ELSE 0 END) AS rented_qty,
@@ -470,6 +483,9 @@ export async function listReservations(
             -- 이력 표기는 스냅샷을 우선한다 — 물품이 개명돼도 이 표는 그 시점의 이름이다.
             -- 스냅샷이 비어 있으면(마이그레이션 이전 행 등) 현재 이름으로 물러난다.
             COALESCE(r.item_name_snapshot, items.name) AS item_name,
+            -- 목록 카드 썸네일 — MyReservation 과 같은 모양. 사진이 없으면 NULL.
+            (SELECT '/api/photos/' || COALESCE(p.thumb_r2_key, p.r2_key) || '?access=members'
+               FROM item_photos p WHERE p.item_id = items.id ORDER BY p.sort_order LIMIT 1) AS item_photo,
             r.item_name_snapshot, r.item_location_snapshot, r.returned_at,
             r.due_at,
             (r.status = 'rented' AND r.due_at IS NOT NULL AND r.due_at < ${SQL_NOW}) AS is_overdue,
@@ -490,6 +506,7 @@ export async function listReservations(
             m.affiliation AS member_affiliation,
             r.member_affiliation_snapshot,
             r.status, r.member_memo, r.return_note,
+            r.admin_memo,
             r.decided_at, r.rejected_reason,
             d.name AS decided_by_name,
             a.name AS admin_name, r.created_at, r.updated_at,
@@ -526,23 +543,19 @@ export async function listReservations(
         r.created_at DESC
       LIMIT 500`,
     params,
-  );
+  )) as AdminReservationRow[];
   // 500건 하드 리밋 — 넘으면 오래된 건이 잘린다. 화면에서 '500건 이상' 표시를 위해 절단 여부를 내려준다
-  const truncated = (rows as { id: number }[]).length === 500;
+  const truncated = rows.length === 500;
   // SQLite 는 boolean 식을 0/1 로 돌려준다 — API 계약(boolean)을 유지한다
-  const reservations = (rows as (Record<string, unknown> & {
-    returned_by_member: number;
-    is_overdue: number;
-    approvable_pending: number;
-    approvable_reserved: number;
-    return_photos: unknown;
-  })[]).map(({ approvable_pending, approvable_reserved, ...r }) => ({
-    ...r,
-    returned_by_member: r.returned_by_member !== 0,
-    is_overdue: r.is_overdue !== 0,
-    approvable: approvable_pending !== 0 || approvable_reserved !== 0,
-    return_photos: parseReturnPhotos(r.return_photos),
-  })) as AdminReservation[];
+  const reservations = rows.map(
+    ({ approvable_pending, approvable_reserved, ...r }) => ({
+      ...r,
+      returned_by_member: r.returned_by_member !== 0,
+      is_overdue: r.is_overdue !== 0,
+      approvable: approvable_pending !== 0 || approvable_reserved !== 0,
+      return_photos: parseReturnPhotos(r.return_photos),
+    }),
+  );
   return { reservations, truncated };
 }
 

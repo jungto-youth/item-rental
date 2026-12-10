@@ -72,8 +72,48 @@ export type Item = {
   categories?: { id: number; name: string }[];
 };
 
+// 관리자 물품 — /api/admin/items/:id 편집 폼이 받는 모양. 태그를 항상 포함한다.
+export type AdminItem = {
+  id: number;
+  name: string;
+  description: string | null;
+  lifecycle: ItemLifecycle;
+  total_qty: number;
+  qty_repair: number;
+  kind: ItemKind;
+  location: string | null;
+  categories: { id: number; name: string }[];
+};
+
+// 목록 응답 envelope — 홈 탐색(/api/items)과 관리자 목록(/api/admin/items)이 공유한다.
+// matched 는 필터를 모두 적용한 수, total 은 필터와 무관한 전체 수다.
+export type ItemListResponse = {
+  items: Item[];
+  total: number;
+  matched: number;
+  summary: CatalogSummary;
+  hasMore: boolean;
+};
+
+// 검색 응답 — similar 는 키워드 일치 없이 의미 후보만 남았을 때 true.
+export type ItemSearchResponse = {
+  items: Item[];
+  similar: boolean;
+};
+
 // 역할 2단계 (v3.2) — admin(관리자) > user(회원)
 export type Role = "user" | "admin";
+
+// 로그인 세션 사용자 — 서버 미들웨어의 members 조회 결과이자 웹이 /api/me 로 받는 모양.
+export type SessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  affiliation: string | null;
+  role: Role;
+  deactivated_at: string | null; // null = 활성, 값 있으면 탈퇴(소프트 삭제) 시각
+};
 
 export type AdminMember = {
   id: string;

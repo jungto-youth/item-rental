@@ -13,6 +13,7 @@ import {
   deletePhoto,
 } from "../../services/items.service";
 import { listItems } from "../../services/search.service";
+import type { ItemListResponse } from "../../../../shared/api-types";
 
 // /api/admin/items (물품 CRUD + 사진 관리, admin 전용)
 // 입력 검증은 여기, SQL·임베딩·R2 관리는 items.service 에 위임
@@ -96,14 +97,21 @@ adminItemsRoute.get("/", async (c) => {
   const categoryRaw = c.req.query("category") ?? "";
   const category =
     categoryRaw === "none" || /^\d+$/.test(categoryRaw) ? categoryRaw : null;
-  const { items, total } = await listItems(db, {
+  const { items, total, matched, summary } = await listItems(db, {
     limit,
     offset,
     category,
     withCategories: true,
     includeRetired: true,
   });
-  return c.json({ items, total, hasMore: offset + items.length < total });
+  const body: ItemListResponse = {
+    items,
+    total,
+    matched,
+    summary,
+    hasMore: offset + items.length < matched,
+  };
+  return c.json(body);
 });
 
 // 편집용 단건 — 관리자 화면용으로 태그까지 내려준다. 편집 폼이 공개 상세를 씨드로
