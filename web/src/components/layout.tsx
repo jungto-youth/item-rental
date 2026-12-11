@@ -7,7 +7,7 @@ import { AppHeader } from "./app-header";
 import { AppFooter } from "./app-footer";
 import { PlusIcon } from "./icons";
 import { CartBar } from "./features/cart/cart-bar";
-import { ConfirmHost } from "../utils/confirm";
+import { ConfirmHost } from "../utils/confirm-host";
 import type { PageProps } from "../router";
 
 export function Shell() {
