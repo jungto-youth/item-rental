@@ -21,7 +21,7 @@ export function Chip(props: Props) {
         {(option) => (
           <button
             type="button"
-            class={`inline-flex h-9 items-center rounded-pill border px-2 text-12 whitespace-nowrap ${
+            class={`inline-flex min-h-10 items-center rounded-pill border px-2 text-12 whitespace-nowrap ${
               option().value === props.value
                 ? "border-ink-1 bg-ink-1 font-semibold text-white"
                 : "border-line bg-surface font-normal text-ink-1 hover:border-line-strong hover:bg-surface-muted"

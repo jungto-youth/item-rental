@@ -1341,6 +1341,24 @@ try {
     await context.close();
   }
 
+  // 3-5-1) 홈 필터 칩은 모바일에서 40px 이상의 터치 타깃을 가진다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(base);
+    for (const name of ["전체", "대여 가능", "예약 가능", "대여 중", "수리 중"]) {
+      const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+      assert.ok(box && box.height >= 40, `${name} 칩 높이 부족: ${box?.height}`);
+    }
+    console.log("PASS filter chips are at least 40px tall");
+    await context.close();
+  }
+
   // 3-6) 모바일 상세는 스크롤 없이 하단 CTA로 신청할 수 있다.
   {
     const context = await browser.newContext({
