@@ -1008,6 +1008,37 @@ try {
     await context.close();
   }
 
+  // 1-13-2) 키보드가 올라온 근사 높이(390×500)에서도 메모 입력과 오류가 고정 바에 가리지 않는다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 500 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("items/101", base).href);
+    const bar = page.locator(".mobile-rental-bar");
+    await bar.waitFor();
+    await bar.getByRole("button", { name: "대여하기", exact: true }).tap();
+    const error = page.getByText("메모를 입력해 주세요.", { exact: true });
+    await error.waitFor();
+    const memoBox = await page.getByLabel("메모 *").boundingBox();
+    const errorBox = await error.boundingBox();
+    const barBox = await bar.boundingBox();
+    assert.ok(barBox, "고정 바가 있어야 한다");
+    assert.ok(
+      memoBox && memoBox.y >= 0 && memoBox.y + memoBox.height <= barBox.y,
+      `메모 입력이 고정 바에 가림: ${JSON.stringify({ memoBox, barBox })}`,
+    );
+    assert.ok(
+      errorBox && errorBox.y >= 0 && errorBox.y + errorBox.height <= barBox.y,
+      `메모 오류가 고정 바에 가림: ${JSON.stringify({ errorBox, barBox })}`,
+    );
+    console.log("PASS memo error stays above the mobile bar at keyboard height");
+    await context.close();
+  }
+
   // 1-14) 계정 메뉴는 ArrowDown 으로 열고 첫 항목으로 포커스를 옮긴다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
