@@ -2251,6 +2251,45 @@ try {
     await context.close();
   }
 
+  // 16-1-2) 기한 지난 대여가 현재 대여 중 첫 행이고, 모바일 첫 화면에서 반납할 수 있다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    const baseRow = RESERVATIONS[0];
+    const rented = [
+      { ...baseRow, id: 70, item_name: "빔프로젝터", is_overdue: false, due_at: "2026-12-20T14:59:59.999Z", created_at: "2026-11-20T03:00:00.000Z" },
+      { ...baseRow, id: 71, item_name: "선풍기", is_overdue: true, due_at: "2024-01-10T14:59:59.999Z", created_at: "2024-01-01T03:00:00.000Z" },
+      { ...baseRow, id: 72, item_name: "4인용 텐트", is_overdue: true, due_at: "2026-12-10T14:59:59.999Z", created_at: "2026-10-28T03:00:00.000Z" },
+    ];
+    await page.route("**/api/reservations/mine**", (route) => {
+      const scope = new URL(route.request().url()).searchParams.get("scope");
+      return route.fulfill({
+        json: { reservations: scope === "active" ? rented : [], hasMore: false },
+      });
+    });
+    await page.goto(new URL("my/rentals", base).href);
+    const section = page.locator("section", {
+      has: page.getByRole("heading", { name: "현재 대여 중", exact: true }),
+    });
+    const first = section.locator(".reservation-row").first();
+    await first.waitFor();
+    const firstText = await first.innerText();
+    assert.ok(firstText.includes("선풍기"), `가장 오래 지난 건이 먼저 와야 한다: ${firstText.replace(/\s+/g, " ")}`);
+    assert.ok(firstText.includes("기한 지남"));
+    const lastText = await section.locator(".reservation-row").last().innerText();
+    assert.ok(lastText.includes("빔프로젝터"), "정상 대여는 기한 지난 건 뒤에 와야 한다");
+    const button = first.getByRole("button", { name: "반납하기" });
+    const box = await button.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 844, JSON.stringify(box));
+    console.log("PASS overdue rentals sort first");
+    await context.close();
+  }
+
   // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

@@ -223,7 +223,19 @@ export default function MyRentals() {
                 (reservation) => reservation.status === "reserved",
               );
             const rentedList = () =>
-              active().filter((reservation) => reservation.status === "rented");
+              active()
+                .filter((reservation) => reservation.status === "rented")
+                // 기한 지난 건을 먼저, 그다음 반납 예정일이 빠른 순.
+                // filter 가 만든 새 배열만 정렬하므로 active 원본은 그대로 둔다.
+                .sort((a, b) => {
+                  if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1;
+                  if (!a.due_at && b.due_at) return 1;
+                  if (a.due_at && !b.due_at) return -1;
+                  if (a.due_at && b.due_at && a.due_at !== b.due_at) {
+                    return a.due_at < b.due_at ? -1 : 1;
+                  }
+                  return b.created_at.localeCompare(a.created_at);
+                });
             const historyList = () => history();
 
             return (
