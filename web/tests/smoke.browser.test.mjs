@@ -974,6 +974,40 @@ try {
     await context.close();
   }
 
+  // 1-13-1) 메모 필수 오류는 네이티브 말풍선 대신 인라인 문구·aria·포커스로 안내한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("items/101", base).href);
+    await page.getByRole("button", { name: "대여하기", exact: true }).click();
+    const memo = page.getByLabel("메모 *");
+    await page.getByText("메모를 입력해 주세요.", { exact: true }).waitFor();
+    assert.equal(await memo.getAttribute("aria-invalid"), "true");
+    const describedBy = await memo.getAttribute("aria-describedby");
+    assert.ok(describedBy, "오류 설명과 연결되어야 한다");
+    assert.equal(await page.locator(`#${describedBy}`).innerText(), "메모를 입력해 주세요.");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), await memo.getAttribute("id"));
+    assert.equal(await page.locator("form").first().evaluate((form) => form.noValidate), true);
+    // 공백만 입력해도 같은 오류가 유지된다.
+    await memo.fill("   ");
+    await page.getByRole("button", { name: "대여하기", exact: true }).click();
+    await page.getByText("메모를 입력해 주세요.", { exact: true }).waitFor();
+
+    await page.evaluate(() =>
+      localStorage.setItem("item-rental:cart:v1:member", JSON.stringify([{ itemId: 101, qty: 1 }])),
+    );
+    await page.goto(new URL("cart", base).href);
+    await page.locator(".cart-line").first().waitFor();
+    await page.getByRole("button", { name: "대여 신청", exact: true }).click();
+    const cartMemo = page.getByLabel("메모 *");
+    await page.getByText("메모를 입력해 주세요.", { exact: true }).waitFor();
+    assert.equal(await cartMemo.getAttribute("aria-invalid"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), await cartMemo.getAttribute("id"));
+    console.log("PASS memo required errors are inline and focused");
+    await context.close();
+  }
+
   // 1-14) 계정 메뉴는 ArrowDown 으로 열고 첫 항목으로 포커스를 옮긴다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

@@ -23,6 +23,7 @@ export function ItemRentalForm(props: {
 }) {
   const [qty, setQty] = createSignal(1);
   const [memo, setMemo] = createSignal("");
+  const [memoError, setMemoError] = createSignal("");
   const [dueDate, setDueDate] = createSignal(defaultDueDateKst());
   const [submittedDueDate, setSubmittedDueDate] = createSignal("");
   const [saving, setSaving] = createSignal(false);
@@ -31,6 +32,7 @@ export function ItemRentalForm(props: {
   const [result, setResult] = createSignal<{ now: number; wait: number } | null>(
     null,
   );
+  let memoEl: HTMLInputElement | HTMLTextAreaElement | undefined;
 
   const availableNow = () => availableQty(props.item);
   const maxRequest = () => maxRequestQty(props.item);
@@ -48,6 +50,7 @@ export function ItemRentalForm(props: {
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (saving() || !props.item) return;
+    setMemoError("");
 
     if (qty() > maxRequest()) {
       setMessage(`지금은 최대 ${maxRequest()}개까지 신청할 수 있습니다`);
@@ -56,8 +59,9 @@ export function ItemRentalForm(props: {
     }
 
     if (!memo().trim()) {
-      setMessage("메모를 입력해 주세요.");
-      setIsSuccess(false);
+      setMessage("");
+      setMemoError("메모를 입력해 주세요.");
+      memoEl?.focus();
       return;
     }
 
@@ -93,6 +97,7 @@ export function ItemRentalForm(props: {
       setSubmittedDueDate(dueDate());
       setIsSuccess(true);
       setMessage("");
+      setMemoError("");
       setMemo("");
       setQty(1);
       props.onRented?.();
@@ -112,7 +117,8 @@ export function ItemRentalForm(props: {
       } else if (code === "affiliation_required") {
         setMessage("내 정보에서 지부·지회·모둠을 먼저 등록해 주세요.");
       } else if (code === "memo_required") {
-        setMessage("메모를 입력해 주세요.");
+        setMemoError("메모를 입력해 주세요.");
+        memoEl?.focus();
       } else if (code === "bad_due_date" || code === "due_date_out_of_range") {
         setMessage("반납 예정일을 내일부터 30일 이내로 선택해 주세요.");
       } else {
@@ -213,6 +219,7 @@ export function ItemRentalForm(props: {
               >
                 <form
                   class="box-border flex flex-col rounded-card border border-line bg-surface p-6 max-sm:p-4"
+                  novalidate
                   onSubmit={handleSubmit}
                 >
                   <h3 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
@@ -269,7 +276,13 @@ export function ItemRentalForm(props: {
                     label="메모 *"
                     placeholder="용도, 수령처 등"
                     value={memo()}
-                    onInput={setMemo}
+                    invalid={!!memoError()}
+                    error={memoError()}
+                    ref={(el) => (memoEl = el)}
+                    onInput={(value) => {
+                      setMemo(value);
+                      setMemoError("");
+                    }}
                     required
                     maxlength={500}
                   />

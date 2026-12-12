@@ -18,6 +18,8 @@ type Props = {
   maxlength?: number;
   inputmode?: "text" | "numeric" | "tel" | "email" | "url" | "search" | "none" | "decimal";
   autocomplete?: string;
+  /** 입력 요소 자체를 잡아야 할 때 — 제출 검증에서 포커스를 옮기는 용도 */
+  ref?: (el: HTMLInputElement | HTMLTextAreaElement) => void;
   onInput?: (value: string) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   class?: string;
@@ -59,6 +61,7 @@ export function Input(props: Props) {
             value={props.value ?? ""}
             aria-invalid={invalid() ? "true" : undefined}
             aria-describedby={describedBy()}
+            ref={props.ref}
             onInput={(event) => props.onInput?.(event.currentTarget.value)}
             onKeyDown={(event) => props.onKeyDown?.(event)}
           />
@@ -75,6 +78,7 @@ export function Input(props: Props) {
           value={props.value ?? ""}
           aria-invalid={invalid() ? "true" : undefined}
           aria-describedby={describedBy()}
+          ref={props.ref}
           onInput={(event) => props.onInput?.(event.currentTarget.value)}
           onKeyDown={(event) => props.onKeyDown?.(event)}
         />

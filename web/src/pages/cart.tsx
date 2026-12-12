@@ -90,6 +90,7 @@ export default function Cart() {
   const [loading, setLoading] = createSignal(true);
   const [loadError, setLoadError] = createSignal("");
   const [memo, setMemo] = createSignal("");
+  const [memoError, setMemoError] = createSignal("");
   const [dueDate, setDueDate] = createSignal(defaultDueDateKst());
   const [errors, setErrors] = createSignal<Map<number, string>>(new Map());
   const [submitting, setSubmitting] = createSignal(false);
@@ -101,6 +102,7 @@ export default function Cart() {
   let renderedOnce = false;
   // 모바일 하단 바에서 제출했을 때만 오류 위치로 스크롤한다.
   let fromMobileBar = false;
+  let memoEl: HTMLInputElement | HTMLTextAreaElement | undefined;
 
   const revealCheckout = () => {
     const form = document.getElementById("cart-checkout");
@@ -255,6 +257,7 @@ export default function Cart() {
     fromMobileBar = false;
 
     setMessage("");
+    setMemoError("");
     setResult(null);
 
     const targets = validLines();
@@ -264,7 +267,8 @@ export default function Cart() {
       return;
     }
     if (!memo().trim()) {
-      setMessage("메모를 입력해 주세요.");
+      setMemoError("메모를 입력해 주세요.");
+      memoEl?.focus();
       if (fromBar) revealCheckout();
       return;
     }
@@ -333,13 +337,19 @@ export default function Cart() {
 
       if (failures.length === 0) {
         setMemo("");
+        setMemoError("");
       } else if (succeeded.length === 0) {
         // 전부 실패하면 장바구니 줄이 그대로라 위 effect 가 다시 읽지 않는다 —
         // 사유가 '방금 마감'일 수 있으므로 재고를 최신으로 맞춘다.
         void load();
       }
     } catch (error) {
-      setMessage(submitErrorText(error));
+      if (error instanceof ApiError && error.code === "memo_required") {
+        setMemoError("메모를 입력해 주세요.");
+        memoEl?.focus();
+      } else {
+        setMessage(submitErrorText(error));
+      }
       if (fromBar) revealCheckout();
     } finally {
       setSubmitting(false);
@@ -653,7 +663,7 @@ export default function Cart() {
               </Show>
             </p>
 
-            <form id="cart-checkout" onSubmit={submit}>
+            <form id="cart-checkout" novalidate onSubmit={submit}>
               <Show when={needsDueDate()}>
                 <RentalPeriodPicker
                   class="mt-4"
@@ -674,7 +684,13 @@ export default function Cart() {
                 label="메모 *"
                 placeholder="용도, 수령처 등"
                 value={memo()}
-                onInput={setMemo}
+                invalid={!!memoError()}
+                error={memoError()}
+                ref={(el) => (memoEl = el)}
+                onInput={(value) => {
+                  setMemo(value);
+                  setMemoError("");
+                }}
                 required
                 maxlength={500}
               />
