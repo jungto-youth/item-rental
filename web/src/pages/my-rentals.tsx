@@ -237,6 +237,8 @@ export default function MyRentals() {
                   return b.created_at.localeCompare(a.created_at);
                 });
             const historyList = () => history();
+            const historyLabel = () =>
+              `이전 대여 내역 (${history().length}${historyHasMore() ? "+" : ""}건)`;
 
             return (
               <>
@@ -259,6 +261,36 @@ export default function MyRentals() {
 
                 <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <div class="min-w-0">
+                    <Show
+                      when={active().length > 0}
+                      fallback={
+                        <Show
+                          when={historyList().length > 0}
+                          fallback={
+                            <div class="mt-6 box-border rounded-card border border-line bg-surface px-6 py-10 text-center">
+                              <p class="m-0 text-body font-semibold text-ink-1">
+                                아직 대여 내역이 없습니다
+                              </p>
+                              <p class="mt-2 text-fine text-ink-2">
+                                필요한 물품을 찾아 대여를 신청할 수 있습니다.
+                              </p>
+                              <Button
+                                class="mt-4"
+                                variant="secondary"
+                                onClick={() => navigate("/")}
+                              >
+                                물품 둘러보기
+                              </Button>
+                            </div>
+                          }
+                        >
+                          <p class="mb-6 text-fine leading-normal text-ink-2">
+                            진행 중이거나 대여 중인 물품이 없습니다
+                          </p>
+                        </Show>
+                      }
+                    >
+                      <>
                     <section class="mb-8">
                       <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
                         진행 중
@@ -438,11 +470,13 @@ export default function MyRentals() {
                         </div>
                       </Show>
                     </section>
+                    </>
+                    </Show>
 
                     <Show when={historyList().length > 0}>
                       <details class="mt-8 [&[open]_summary_svg]:rotate-180" open={rentedList().length === 0 && pendingList().length === 0 && reservedList().length === 0}>
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-heading leading-normal font-semibold tracking-tight text-ink-1 select-none [&::-webkit-details-marker]:hidden [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-ink-2 [&_svg]:transition-transform [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-4 [&:focus-visible]:rounded-card">
-                          <span>대여 이력</span>
+                          <span>{historyLabel()}</span>
                           <ChevronDownIcon />
                         </summary>
                         <div class="mt-6 grid gap-2">
@@ -459,6 +493,9 @@ export default function MyRentals() {
                                     : ""}
                                   {reservation.status === "rejected"
                                     ? ` → ${fmtKstDate(reservation.decided_at ?? reservation.updated_at)} 거절`
+                                    : ""}
+                                  {reservation.status === "cancelled"
+                                    ? ` → ${fmtKstDate(reservation.updated_at)} 취소`
                                     : ""}
                                 </span>
                                 <Show when={reservation.rejected_reason}>
@@ -498,7 +535,8 @@ export default function MyRentals() {
                     </Show>
                   </div>
 
-                  <aside class="flex flex-col gap-4 max-lg:hidden lg:sticky lg:top-24" aria-label="대여 안내">
+                  <Show when={active().length > 0 || historyList().length > 0}>
+                    <aside class="flex flex-col gap-4 max-lg:hidden lg:sticky lg:top-24" aria-label="대여 안내">
                     <section class="rounded-card border border-line bg-surface p-4">
                       <h2 class="m-0 text-body leading-normal font-semibold tracking-tight text-ink-1">반납 안내</h2>
                       <p class="mt-2 text-fine leading-normal text-ink-2">
@@ -518,7 +556,8 @@ export default function MyRentals() {
                         있습니다.
                       </p>
                     </section>
-                  </aside>
+                    </aside>
+                  </Show>
                 </div>
               </>
             );

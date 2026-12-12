@@ -1131,7 +1131,7 @@ try {
     });
     await page.goto(new URL("my/rentals", base).href);
     await page.getByText(/오래된 대여/).waitFor();
-    await page.locator("summary", { hasText: "대여 이력" }).click();
+    await page.locator("summary", { hasText: "이전 대여 내역" }).click();
     await page.getByText(/반납 30 ·/).waitFor();
     await page.getByRole("button", { name: "더 보기" }).click();
     await page.getByText(/반납 31 ·/).waitFor();
@@ -2376,21 +2376,69 @@ try {
     await context.close();
   }
 
-  // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
+  // 16-1-6) 취소 날짜·이력 건수·단일 빈 상태.
+  {
+    const historyRows = [
+      {
+        ...RESERVATIONS[1],
+        id: 90,
+        item_name: "돗자리",
+        status: "cancelled",
+        member_memo: null,
+        return_note: null,
+        created_at: "2026-11-04T03:00:00.000Z",
+        updated_at: "2026-11-05T03:00:00.000Z",
+        decided_at: null,
+        rejected_reason: null,
+      },
+      { ...RESERVATIONS[1], id: 91, item_name: "주차콘", status: "returned" },
+    ];
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.route("**/api/reservations/mine**", (route) => {
+      const scope = new URL(route.request().url()).searchParams.get("scope");
+      return route.fulfill({
+        json: { reservations: scope === "active" ? [] : historyRows, hasMore: false },
+      });
+    });
+    await page.goto(new URL("my/rentals", base).href);
+    await page.locator(".reservation-row").first().waitFor();
+    const summary = page.locator("summary", { hasText: "이전 대여 내역" });
+    assert.ok((await summary.innerText()).includes("2건"));
+    const cancelled = page.locator(".reservation-row").filter({ hasText: "돗자리" });
+    const cancelledText = (await cancelled.innerText()).replace(/\s+/g, " ");
+    assert.ok(cancelledText.includes("2026-11-05"), cancelledText);
+    assert.ok(cancelledText.includes("취소"));
+    assert.equal(
+      await page.getByText("진행 중이거나 대여 중인 물품이 없습니다", { exact: true }).count(),
+      1,
+    );
+    assert.equal(await page.getByRole("heading", { name: "진행 중", exact: true }).count(), 0);
+
+    await page.route("**/api/reservations/mine**", (route) =>
+      route.fulfill({ json: { reservations: [], hasMore: false } }),
+    );
+    await page.reload();
+    await page.getByText("아직 대여 내역이 없습니다", { exact: true }).waitFor();
+    assert.equal(await page.getByText("진행 중인 신청이 없습니다", { exact: true }).count(), 0);
+    assert.equal(await page.getByText("현재 대여 중인 물품이 없습니다", { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel("대여 안내").count(), 0);
+    console.log("PASS history dates, count, and single empty state");
+    await context.close();
+  }
+
+  // 16-4) 활성 대여가 있으면 섹션 순서가 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await mockApi(page, MEMBER);
-    await page.route("**/api/reservations/mine**", (route) =>
-      route.fulfill({ json: { reservations: [], hasMore: false } }),
-    );
     await page.goto(new URL("my/rentals", base).href);
-    await page.getByText("진행 중인 신청이 없습니다", { exact: true }).waitFor();
+    await page.locator(".reservation-row").first().waitFor();
     const top = async (title) =>
       (await page.getByRole("heading", { name: title, exact: true }).first().boundingBox()).y;
     assert.ok((await top("진행 중")) < (await top("현재 대여 중")));
-    assert.ok((await top("현재 대여 중")) < (await top("대여 이력")));
-    console.log("PASS my rentals fixed section order");
+    console.log("PASS my rentals section order");
     await context.close();
   }
 
