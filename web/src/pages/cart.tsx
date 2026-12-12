@@ -492,7 +492,12 @@ export default function Cart() {
         );
       }
     } catch (error) {
-      setMessage(submitErrorText(error));
+      if (error instanceof ApiError && error.code === "memo_required") {
+        setMemoError("메모를 입력해 주세요.");
+        memoEl?.focus();
+      } else {
+        setMessage(submitErrorText(error));
+      }
     } finally {
       setRetrying(null);
     }

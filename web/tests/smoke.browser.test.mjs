@@ -1301,6 +1301,52 @@ try {
     await context.close();
   }
 
+  // 3-3-2) 재시도 중 서버가 메모를 거부하면 인라인 메모 오류로 안내한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    let batchCalls = 0;
+    await page.route("**/api/reservations/batch", (route) => {
+      batchCalls += 1;
+      if (batchCalls > 1) {
+        return route.fulfill({ status: 400, json: { error: "memo_required" } });
+      }
+      const body = route.request().postDataJSON();
+      const results = (body.items ?? []).map((line) =>
+        line.item_id === 102
+          ? { item_id: line.item_id, ok: false, error: "no_availability" }
+          : {
+              item_id: line.item_id,
+              ok: true,
+              group_id: `g-${line.item_id}`,
+              segments: [{ id: line.item_id, status: "pending", qty: line.qty }],
+            },
+      );
+      return route.fulfill({ status: 201, json: { results } });
+    });
+    await page.goto(new URL("cart", base).href);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "item-rental:cart:v1:member",
+        JSON.stringify([{ itemId: 101, qty: 1 }, { itemId: 102, qty: 1 }]),
+      ),
+    );
+    await page.reload();
+    await page.locator(".cart-line").first().waitFor();
+    await page.getByLabel("메모 *").fill("재시도 메모");
+    await page.getByRole("button", { name: "대여 신청", exact: true }).click();
+    await page.getByText(/1종은 접수되지 않았습니다/).waitFor();
+    const failedLine = page.locator(".cart-line").filter({ hasText: "주차콘" });
+    await failedLine.getByRole("button", { name: "다시 시도" }).click();
+    const memo = page.getByLabel("메모 *");
+    await page.getByText("메모를 입력해 주세요.", { exact: true }).waitFor();
+    assert.equal(await memo.getAttribute("aria-invalid"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), await memo.getAttribute("id"));
+    console.log("PASS retry memo error is inline and focused");
+    await context.close();
+  }
+
   // 3-4) 담기 칩을 다시 누르면 장바구니에서 빠진다 — 카드에서 수량을 늘리지 않는다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
