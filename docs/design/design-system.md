@@ -59,6 +59,9 @@ SolidJS SPA(`web/`)이고, 룩은 중립 회색 바탕 · 흰 카드 · 오렌�
 | `--layout-onboarding` | 340px — 로그인·프로필 등록 |
 | `--shadow-menu` | 메뉴·드롭다운 |
 | `--shadow-modal` | 모달 |
+| `--shadow-fab` | 모바일 등록 FAB |
+| `--overlay` | 모달 뒤 어두운 막 |
+| `--scrim` | 사진 위 칩 배경 |
 
 - margin·padding·gap은 위 눈금(4·8·12·16·20·24·32·40·48·56px)만 쓴다. 간격에 2·6·10·18px
   같은 4의 배수가 아닌 값은 만들지 않는다.

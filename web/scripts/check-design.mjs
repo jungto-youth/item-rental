@@ -67,6 +67,13 @@ const DEFAULT_COLOR_RE = new RegExp(
 );
 const ARBITRARY_HEX_RE =
   /(?<![\w-])(?:bg|text|border|ring|outline|fill|stroke|from|via|to)-\[#[0-9a-fA-F]{3,8}\](?![\w-])/g;
+// rgba()/rgb() 를 클래스에 직접 쓰면 토큰을 우회한다 — 색은 tokens.css 에만 둔다.
+const ARBITRARY_RGBA_RE =
+  /(?<![\w-])(?:bg|text|border|ring|outline|fill|stroke|from|via|to|shadow)-\[[^\]]*rgba?\([^\]]*\](?![\w-])/g;
+// 간격·글자 크기의 임의 px 값 — 눈금 유틸리티를 쓴다.
+const ARBITRARY_SPACING_RE =
+  /(?<![\w-])-?(?:p[trblxy]?|m[trblxy]?|gap(?:-[xy])?|space-[xy])-\[[0-9.]+px\](?![\w-])/g;
+const ARBITRARY_TEXT_RE = /(?<![\w-])text-\[[0-9.]+px\](?![\w-])/g;
 
 const violations = [];
 
@@ -104,6 +111,18 @@ function scan(file, source) {
 
     for (const match of line.matchAll(ARBITRARY_HEX_RE)) {
       report(file, lineNo, "color", match[0]);
+    }
+
+    for (const match of line.matchAll(ARBITRARY_RGBA_RE)) {
+      report(file, lineNo, "color", match[0]);
+    }
+
+    for (const match of line.matchAll(ARBITRARY_SPACING_RE)) {
+      report(file, lineNo, "spacing", match[0]);
+    }
+
+    for (const match of line.matchAll(ARBITRARY_TEXT_RE)) {
+      report(file, lineNo, "type", match[0]);
     }
   });
 }

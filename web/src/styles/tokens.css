@@ -97,6 +97,14 @@
   /* ===== 깊이 ===== */
   --shadow-menu: 0 8px 24px rgba(23, 23, 23, 0.1);
   --shadow-modal: 0 24px 64px rgba(23, 23, 23, 0.18);
+  /* 모바일 등록 FAB — 주황색 그림자 */
+  --shadow-fab: 0 8px 20px rgba(226, 87, 30, 0.28);
+
+  /* ===== 겹침 ===== */
+  /* 모달 뒤 어두운 막 */
+  --overlay: rgba(23, 23, 23, 0.45);
+  /* 사진 위 수량·삭제 칩의 어두운 배경 */
+  --scrim: rgba(17, 24, 39, 0.7);
 
   --font-body: "Noto Sans KR Variable", "Noto Sans KR", system-ui, -apple-system,
     BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;

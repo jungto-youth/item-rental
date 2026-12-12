@@ -81,7 +81,7 @@ export function Modal(props: Props) {
   return (
     <Show when={props.open}>
       <div
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(23,23,23,0.45)] p-6 backdrop-blur-[3px] animate-[fadeIn_0.15s_ease-out]"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-6 backdrop-blur-[3px] animate-[fadeIn_0.15s_ease-out]"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) props.onClose();
         }}

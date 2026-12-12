@@ -151,7 +151,7 @@ export function Shell() {
             showCartBar()
               ? "max-lg:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]"
               : "max-lg:bottom-[calc(16px+env(safe-area-inset-bottom,0px))]"
-          } max-lg:z-20 max-lg:flex max-lg:size-12 max-lg:items-center max-lg:justify-center max-lg:rounded-pill max-lg:border max-lg:border-primary-strong max-lg:bg-primary-strong max-lg:text-white max-lg:shadow-[0_8px_20px_rgba(226,87,30,0.28)] max-lg:transition-colors max-lg:hover:border-primary-deep max-lg:hover:bg-primary-deep max-lg:focus-visible:outline-2 max-lg:focus-visible:outline-offset-2 max-lg:focus-visible:outline-ink-1 [&_svg]:max-lg:size-5`}
+          } max-lg:z-20 max-lg:flex max-lg:size-12 max-lg:items-center max-lg:justify-center max-lg:rounded-pill max-lg:border max-lg:border-primary-strong max-lg:bg-primary-strong max-lg:text-white max-lg:shadow-fab max-lg:transition-colors max-lg:hover:border-primary-deep max-lg:hover:bg-primary-deep max-lg:focus-visible:outline-2 max-lg:focus-visible:outline-offset-2 max-lg:focus-visible:outline-ink-1 [&_svg]:max-lg:size-5`}
           href="/items/new"
           aria-label="물품 등록"
         >

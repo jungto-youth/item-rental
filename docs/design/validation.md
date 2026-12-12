@@ -15,9 +15,9 @@ npm run build && npm run check:production
 `npm run check`의 마지막 단계인 `node web/scripts/check-design.mjs`가 디자인 토큰 검사다.
 `web/src`의 클래스에서 다음을 찾으면 실패한다.
 
-- 간격 눈금 밖의 `p-*`·`m-*`·`gap-*`·`space-*` 값
-- 글자 크기 눈금 밖의 `text-*` 값, 기본 행간이 아닌 `leading-*`
-- 기본 Tailwind 팔레트 색 클래스(`bg-gray-100` 같은 값)와 임의 hex 색 클래스
+- 간격 눈금 밖의 `p-*`·`m-*`·`gap-*`·`space-*` 값과 `p-[13px]` 같은 임의 px
+- 글자 크기 눈금 밖의 `text-*` 값, `text-[13px]` 같은 임의 px, 기본 행간이 아닌 `leading-*`
+- 기본 Tailwind 팔레트 색 클래스(`bg-gray-100` 같은 값)와 임의 hex·`rgba()` 색 클래스
 
 ## 브라우저 검증
 
