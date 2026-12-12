@@ -1,4 +1,4 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createEffect, createSignal } from "solid-js";
 import { api, ApiError } from "../../../api/client";
 import { errorText } from "../../../api/error-text";
 import type { SessionUser } from "../../../context/session";
@@ -9,6 +9,7 @@ import {
   isDueDateInRange,
 } from "../../../../../shared/rental-period";
 import { navigate } from "../../../router";
+import { readDraft, removeDraft, writeDraft } from "../../../utils/draft";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Notice } from "../../ui/notice";
@@ -33,6 +34,8 @@ export function ItemRentalForm(props: {
     null,
   );
   let memoEl: HTMLInputElement | HTMLTextAreaElement | undefined;
+  let draftOwner: string | null = null;
+  let draftRestored = false;
 
   const availableNow = () => availableQty(props.item);
   const maxRequest = () => maxRequestQty(props.item);
@@ -46,6 +49,55 @@ export function ItemRentalForm(props: {
       : waitQty() > 0
         ? "예약하기"
         : "대여하기";
+
+  // 로그인한 회원과 물품이 정해지면 초안을 한 번 복원한다. 수량은 현재 상한,
+  // 날짜는 유효 범위로 다시 검증한다 — 저장 뒤 재고·날짜가 바뀌었을 수 있다.
+  createEffect(
+    () => `${props.user?.id ?? ""}:${props.item.id}`,
+    () => {
+      const userId = props.user?.id;
+      if (!userId) return;
+      if (draftOwner === userId && draftRestored) return;
+      draftOwner = userId;
+      const saved = readDraft(userId, `item:${props.item.id}`);
+      const max = Math.max(1, maxRequest());
+      setMemo(saved?.memo ?? "");
+      setQty(Math.min(Math.max(1, saved?.qty ?? 1), max));
+      setDueDate(
+        saved?.dueDate && isDueDateInRange(saved.dueDate)
+          ? saved.dueDate
+          : defaultDueDateKst(),
+      );
+      draftRestored = true;
+    },
+  );
+
+  // 복원이 끝난 뒤의 입력만 저장한다. 기본값 그대로면 빈 초안을 남기지 않는다.
+  createEffect(
+    () => ({
+      userId: props.user?.id,
+      memo: memo(),
+      qty: qty(),
+      due: dueDate(),
+      success: isSuccess(),
+    }),
+    (value) => {
+      if (!value.userId || !draftRestored || value.success) return;
+      if (
+        !value.memo.trim() &&
+        value.qty === 1 &&
+        value.due === defaultDueDateKst()
+      ) {
+        removeDraft(value.userId, `item:${props.item.id}`);
+        return;
+      }
+      writeDraft(value.userId, `item:${props.item.id}`, {
+        memo: value.memo,
+        qty: value.qty,
+        dueDate: value.due,
+      });
+    },
+  );
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -96,6 +148,7 @@ export function ItemRentalForm(props: {
       setResult({ now, wait });
       setSubmittedDueDate(dueDate());
       setIsSuccess(true);
+      if (props.user) removeDraft(props.user.id, `item:${props.item.id}`);
       setMessage("");
       setMemoError("");
       setMemo("");

@@ -29,6 +29,7 @@ import { TextButton } from "../components/ui/text-button";
 import { ImageIcon } from "../components/icons";
 import { RentalPeriodPicker } from "../components/features/rental/rental-period-picker";
 import { confirmDialog } from "../utils/confirm";
+import { readDraft, removeDraft, writeDraft } from "../utils/draft";
 
 type Failure = { itemId: number; name: string; reason: string };
 
@@ -105,6 +106,9 @@ export default function Cart() {
   let fromMobileBar = false;
   let memoEl: HTMLInputElement | HTMLTextAreaElement | undefined;
   let resultNotice: HTMLDivElement | undefined;
+  let draftOwner: string | null = null;
+  let draftRestored = false;
+  let draftClosed = false;
 
   const revealCheckout = () => {
     const form = document.getElementById("cart-checkout");
@@ -257,6 +261,46 @@ export default function Cart() {
     );
   };
 
+  // 계정이 정해지면 장바구니 초안을 한 번 복원한다. 날짜는 지금 기준 범위로 다시 검증한다.
+  createEffect(
+    () => session.user()?.id ?? null,
+    () => {
+      const userId = session.user()?.id;
+      if (!userId) return;
+      if (draftOwner === userId && draftRestored) return;
+      draftOwner = userId;
+      const saved = readDraft(userId, "cart");
+      setMemo(saved?.memo ?? "");
+      setDueDate(
+        saved?.dueDate && isDueDateInRange(saved.dueDate)
+          ? saved.dueDate
+          : defaultDueDateKst(),
+      );
+      draftRestored = true;
+    },
+  );
+
+  // 복원이 끝난 뒤의 입력만 저장한다. 신청이 모두 끝났거나 기본값 그대로면 지운다.
+  createEffect(
+    () => ({
+      userId: session.user()?.id,
+      memo: memo(),
+      due: dueDate(),
+      done: allSucceeded(),
+    }),
+    (value) => {
+      if (!value.userId || !draftRestored || draftClosed || value.done) return;
+      if (!value.memo.trim() && value.due === defaultDueDateKst()) {
+        removeDraft(value.userId, "cart");
+        return;
+      }
+      writeDraft(value.userId, "cart", {
+        memo: value.memo,
+        dueDate: value.due,
+      });
+    },
+  );
+
   const clearError = (itemId: number) => {
     setErrors((previous) => {
       if (!previous.has(itemId)) return previous;
@@ -353,8 +397,11 @@ export default function Cart() {
       if (failures.length > 0) requestAnimationFrame(revealResult);
 
       if (failures.length === 0) {
+        draftClosed = true;
         setMemo("");
         setMemoError("");
+        const userId = session.user()?.id;
+        if (userId) removeDraft(userId, "cart");
       } else if (succeeded.length === 0) {
         // 전부 실패하면 장바구니 줄이 그대로라 위 effect 가 다시 읽지 않는다 —
         // 사유가 '방금 마감'일 수 있으므로 재고를 최신으로 맞춘다.
@@ -407,6 +454,8 @@ export default function Cart() {
         const wait = entry.segments
           .filter((segment) => segment.status === "reserved")
           .reduce((sum, segment) => sum + segment.qty, 0);
+        const wasLastFailure = (result()?.failures.length ?? 0) <= 1;
+        const wasLastLine = cart.count() === 1;
         cart.remove(itemId);
         clearError(itemId);
         setResult((previous) =>
@@ -421,6 +470,11 @@ export default function Cart() {
               }
             : previous,
         );
+        if (wasLastFailure && wasLastLine) {
+          draftClosed = true;
+          const userId = session.user()?.id;
+          if (userId) removeDraft(userId, "cart");
+        }
       } else {
         const reason = failureText(entry);
         setErrors((previous) => new Map(previous).set(itemId, reason));

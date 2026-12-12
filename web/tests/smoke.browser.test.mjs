@@ -1426,6 +1426,78 @@ try {
     await desktop.close();
   }
 
+  // 3-6-2) 상세·장바구니 초안은 세션에 보존되고, 성공하면 지워지며, 다른 계정과 섞이지 않는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    const detailKey = "item-rental:draft:v1:member:item:101";
+    const cartKey = "item-rental:draft:v1:member:cart";
+
+    await page.goto(new URL("items/101", base).href);
+    await page.getByLabel("메모 *").fill("상세 초안");
+    await page.getByRole("button", { name: "신청 수량 증가" }).click();
+    await page.getByRole("button", { name: "30일", exact: true }).click();
+    await page.waitForFunction((key) => sessionStorage.getItem(key) !== null, detailKey);
+    await page.getByRole("link", { name: "목록으로" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.goto(new URL("items/101", base).href);
+    await page.getByLabel("메모 *").waitFor();
+    assert.equal(await page.getByLabel("메모 *").inputValue(), "상세 초안");
+    assert.equal(await page.getByRole("spinbutton", { name: "신청 수량 직접 입력" }).inputValue(), "2");
+    assert.equal(await page.getByRole("button", { name: "30일", exact: true }).getAttribute("aria-pressed"), "true");
+
+    // 성공하면 초안이 지워진다.
+    await page.getByRole("button", { name: "대여하기", exact: true }).click();
+    await page.getByText("대여를 신청했습니다", { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), detailKey), null);
+
+    // 다른 계정의 초안만 있으면 현재 계정 화면에 복원하지 않는다.
+    await page.evaluate(() =>
+      sessionStorage.setItem(
+        "item-rental:draft:v1:other:item:101",
+        JSON.stringify({ memo: "다른 계정", dueDate: "2020-01-01" }),
+      ),
+    );
+    await page.goto(new URL("items/101", base).href);
+    await page.getByLabel("메모 *").waitFor();
+    assert.equal(await page.getByLabel("메모 *").inputValue(), "");
+    assert.equal(await page.getByRole("spinbutton", { name: "신청 수량 직접 입력" }).inputValue(), "1");
+
+    // 현재 계정 초안은 수량 상한과 날짜 범위를 다시 검증해 복원한다.
+    await page.evaluate((key) => {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ memo: "범위 밖", dueDate: "2020-01-01", qty: 999 }),
+      );
+    }, detailKey);
+    await page.goto(new URL("items/101", base).href);
+    await page.getByLabel("메모 *").waitFor();
+    assert.equal(await page.getByLabel("메모 *").inputValue(), "범위 밖");
+    assert.equal(await page.getByRole("spinbutton", { name: "신청 수량 직접 입력" }).inputValue(), "4");
+    assert.notEqual(await page.getByLabel("반납 예정일 *").inputValue(), "2020-01-01");
+
+    // 장바구니 초안도 같은 세션 동안 유지되고, 신청이 끝나면 지워진다.
+    await page.evaluate(() =>
+      localStorage.setItem("item-rental:cart:v1:member", JSON.stringify([{ itemId: 101, qty: 1 }])),
+    );
+    await page.goto(new URL("cart", base).href);
+    await page.locator(".cart-line").first().waitFor();
+    await page.getByLabel("메모 *").fill("장바구니 초안");
+    await page.getByRole("button", { name: "30일", exact: true }).click();
+    await page.waitForFunction((key) => sessionStorage.getItem(key) !== null, cartKey);
+    await page.goto(base);
+    await page.goto(new URL("cart", base).href);
+    await page.locator(".cart-line").first().waitFor();
+    assert.equal(await page.getByLabel("메모 *").inputValue(), "장바구니 초안");
+    assert.equal(await page.getByRole("button", { name: "30일", exact: true }).getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "대여 신청", exact: true }).click();
+    await page.getByText("1종을 신청했습니다", { exact: true }).waitFor();
+    assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), cartKey), null);
+    console.log("PASS drafts persist per user, sanitize on read, and clear on success");
+    await context.close();
+  }
+
   // 3-7) 데스크톱 상세에서는 하단 CTA 바를 쓰지 않는다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
