@@ -759,7 +759,7 @@ export default function Cart() {
             <h2 class="m-0 text-heading leading-normal font-semibold tracking-tight text-ink-1">
               묶음 신청
             </h2>
-            <p class="mt-2 text-fine leading-normal text-ink-2 tabular-nums">
+            <p class="cart-summary mt-2 text-fine leading-normal text-ink-2 tabular-nums max-lg:hidden">
               신청 가능 {validLines().length}종 · 지금 대여 {totals().now}개
               <Show when={totals().wait > 0}>
                 {" · "}예약 대기 {totals().wait}개

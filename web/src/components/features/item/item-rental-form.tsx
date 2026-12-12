@@ -245,7 +245,7 @@ export function ItemRentalForm(props: {
                     />
                   </div>
 
-                  <div class="mt-4 grid gap-1 rounded-card bg-surface-muted px-4 py-3 text-fine leading-normal text-ink-2">
+                  <div class="rental-summary mt-4 grid gap-1 rounded-card bg-surface-muted px-4 py-3 text-fine leading-normal text-ink-2 max-lg:hidden">
                     <span>
                       지금 대여 신청{" "}
                       <b class="font-semibold text-ink-1">{nowQty()}개</b>

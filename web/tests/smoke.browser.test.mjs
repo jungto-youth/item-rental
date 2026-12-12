@@ -1384,6 +1384,48 @@ try {
     await context.close();
   }
 
+  // 3-6-1) 수량 요약은 모바일에서 고정 바에, 데스크톱에서 폼/사이드에만 보인다.
+  {
+    const mobile = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const mobilePage = await mobile.newPage();
+    await mockApi(mobilePage, MEMBER);
+    await mobilePage.goto(new URL("items/101", base).href);
+    await mobilePage.locator(".mobile-rental-bar").waitFor();
+    assert.equal(await mobilePage.locator(".rental-summary").count(), 1);
+    assert.equal(await mobilePage.locator(".rental-summary").isVisible(), false);
+    assert.equal(await mobilePage.locator(".mobile-rental-bar").isVisible(), true);
+    await mobilePage.evaluate(() =>
+      localStorage.setItem("item-rental:cart:v1:member", JSON.stringify([{ itemId: 101, qty: 1 }])),
+    );
+    await mobilePage.goto(new URL("cart", base).href);
+    await mobilePage.locator(".cart-line").first().waitFor();
+    assert.equal(await mobilePage.locator(".cart-summary").count(), 1);
+    assert.equal(await mobilePage.locator(".cart-summary").isVisible(), false);
+    assert.equal(await mobilePage.locator(".mobile-checkout-bar").isVisible(), true);
+
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const desktopPage = await desktop.newPage();
+    await mockApi(desktopPage, MEMBER);
+    await desktopPage.goto(new URL("items/101", base).href);
+    await desktopPage.locator(".rental-summary").waitFor();
+    assert.equal(await desktopPage.locator(".rental-summary").isVisible(), true);
+    assert.equal(await desktopPage.locator(".mobile-rental-bar").isVisible(), false);
+    await desktopPage.evaluate(() =>
+      localStorage.setItem("item-rental:cart:v1:member", JSON.stringify([{ itemId: 101, qty: 1 }])),
+    );
+    await desktopPage.goto(new URL("cart", base).href);
+    await desktopPage.locator(".cart-line").first().waitFor();
+    assert.equal(await desktopPage.locator(".cart-summary").isVisible(), true);
+    assert.equal(await desktopPage.locator(".mobile-checkout-bar").isVisible(), false);
+    console.log("PASS quantity summary shows in one place per viewport");
+    await mobile.close();
+    await desktop.close();
+  }
+
   // 3-7) 데스크톱 상세에서는 하단 CTA 바를 쓰지 않는다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
