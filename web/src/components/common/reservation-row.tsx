@@ -6,6 +6,8 @@ import { Skeleton } from "../ui/skeleton";
 type Props = {
   title: string;
   badgeKind?: string;
+  /** 배지 기본 라벨을 덮어쓸 때 — 같은 kind를 화면마다 다른 의미로 쓴다 */
+  badgeLabel?: string;
   active?: boolean;
   /** 제목 앞에 붙는 요소 — 관리자 목록의 선택 체크박스 등 */
   leading?: JSX.Element;
@@ -31,7 +33,7 @@ export function ReservationRow(props: Props) {
             {props.title}
           </span>
           <Show when={props.badgeKind}>
-            <Badge kind={props.badgeKind} />
+            <Badge kind={props.badgeKind} label={props.badgeLabel} />
           </Show>
           <Show when={props.actions}>
             <span

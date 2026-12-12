@@ -2233,6 +2233,24 @@ try {
     await context.close();
   }
 
+  // 16-1-1) 예약 건은 '예약 대기', 물품 목록은 '예약 가능'을 유지한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    const reserved = page.locator(".reservation-row").filter({ hasText: "무선 마이크" });
+    await reserved.waitFor();
+    assert.ok((await reserved.innerText()).includes("예약 대기"));
+    assert.ok(!(await reserved.innerText()).includes("예약 가능"));
+    await page.goto(base);
+    await page.getByRole("button", { name: "예약 가능", exact: true }).click();
+    await page.waitForTimeout(400);
+    assert.ok((await page.locator(".item-card").first().innerText()).includes("예약 가능"));
+    console.log("PASS reserved badge differs from item availability");
+    await context.close();
+  }
+
   // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

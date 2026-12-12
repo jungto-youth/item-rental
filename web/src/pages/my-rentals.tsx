@@ -312,6 +312,7 @@ export default function MyRentals() {
                                 <ReservationRow
                                   title={`${reservation.item_name} · ${reservation.qty}개`}
                                   badgeKind="reserved"
+                                  badgeLabel="예약 대기"
                                   actions={
                                     <Button
                                       variant="danger"
