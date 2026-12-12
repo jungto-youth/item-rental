@@ -2317,6 +2317,34 @@ try {
     await context.close();
   }
 
+  // 16-1-4) 반납 모달은 대상·반납 예정일·기한 지남·되돌릴 수 없음을 보여 준다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    const overdue = page.locator(".reservation-row").filter({ hasText: "사무실 사용" });
+    await overdue.getByRole("button", { name: "반납하기" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    const overdueText = (await dialog.innerText()).replace(/\s+/g, " ");
+    assert.ok(overdueText.includes("선풍기"));
+    assert.ok(overdueText.includes("반납 예정"));
+    assert.ok(overdueText.includes("2026-10-10"), overdueText);
+    assert.ok(overdueText.includes("기한이 지났습니다"));
+    assert.ok(overdueText.includes("반납을 완료하면 되돌릴 수 없습니다"));
+    await page.keyboard.press("Escape");
+    const normal = page.locator(".reservation-row").filter({ hasText: "10/30 청년 모임" });
+    await normal.getByRole("button", { name: "반납하기" }).click();
+    const normalDialog = page.getByRole("dialog");
+    await normalDialog.waitFor();
+    const normalText = (await normalDialog.innerText()).replace(/\s+/g, " ");
+    assert.ok(normalText.includes("반납 예정"));
+    assert.ok(!normalText.includes("기한이 지났습니다"));
+    console.log("PASS return dialog shows deadline and finality");
+    await context.close();
+  }
+
   // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

@@ -10,6 +10,7 @@ import { errorText } from "../../../api/error-text";
 import type { ReservationPhoto } from "../../../types";
 import { MAX_RETURN_PHOTOS } from "../../../../../shared/photo-limits";
 import { processPhoto } from "../../../utils/photo";
+import { fmtKstDate } from "../../../utils/date";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Modal } from "../../ui/modal";
@@ -25,6 +26,8 @@ type TargetReservation = {
   item_name: string;
   qty: number;
   return_photos: ReservationPhoto[];
+  due_at?: string | null;
+  is_overdue?: boolean;
 };
 
 export type ReturnDialogResult = {
@@ -266,6 +269,32 @@ export function ReturnDialog(props: {
               '{reservation().item_name}'
               {reservation().qty > 1 ? ` ${reservation().qty}개를` : "를"} 반납합니다.
               물품 상태 사진을 남기면 파손·분실 확인에 도움이 됩니다. (선택)
+            </p>
+
+            <Show when={reservation().due_at || reservation().is_overdue}>
+              <div class="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-card bg-surface-muted px-4 py-3 text-fine leading-normal">
+                <Show when={reservation().due_at}>
+                  <span class="text-ink-2">
+                    반납 예정{" "}
+                    <b class="font-semibold text-ink-1">
+                      {fmtKstDate(reservation().due_at!)}
+                    </b>
+                  </span>
+                </Show>
+                <Show when={reservation().is_overdue}>
+                  <span class="font-semibold text-danger">
+                    기한이 지났습니다
+                  </span>
+                </Show>
+              </div>
+            </Show>
+
+            <p class="mt-3 mb-0 text-fine leading-normal text-ink-1">
+              <b class="font-semibold">
+                {props.mode === "admin"
+                  ? "반납 처리 후에는 되돌릴 수 없습니다."
+                  : "반납을 완료하면 되돌릴 수 없습니다."}
+              </b>
             </p>
 
             <Input
