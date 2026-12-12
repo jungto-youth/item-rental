@@ -87,6 +87,20 @@ npx wrangler secret put TELEGRAM_CHAT_ID
 `scheduled` 핸들러가 맡는다. 같은 날 중복 전송을 막기 위해 `notification_log` 테이블
 (`0016_notification_log.sql`)을 쓰므로, 배포 전에 마이그레이션을 적용한다.
 
+## 보안 헤더
+
+- 정적 SPA 헤더는 `web/public/_headers`가 소유한다. 빌드하면 `web/dist/_headers`로 복사되어
+  Cloudflare Workers Assets가 그대로 적용한다.
+- 스크립트는 `script-src 'self'`만 허용한다 — 인라인 스크립트·eval은 쓰지 않는다.
+  `style-src`는 모달 최대 폭·디자인 화면 미리보기처럼 JSX `style` 속성을 쓰는 곳이 있어
+  `'unsafe-inline'`을 예외로 둔다. 스크립트에는 예외가 없다.
+- 이미지·미디어는 `blob:`·`data:`를 허용한다 — 업로드 전 브라우저 미리보기와 캔버스 변환 때문이다.
+- `Strict-Transport-Security: max-age=31536000`. 현재 호스트가 단일 `workers.dev` 도메인이라
+  `includeSubDomains`는 넣지 않는다. 커스텀 도메인과 HTTPS 하위 도메인을 함께 운영할 때만 검토한다.
+- API 응답은 `server/src/middleware/security.ts`가 `default-src 'none'` CSP와 HTTPS일 때
+  HSTS를 붙인다.
+- `npm run check:production`이 `web/dist/_headers`의 HSTS와 `script-src 'self'`를 확인한다.
+
 ## 관련 문서
 
 - [데이터베이스 운영](database.md)

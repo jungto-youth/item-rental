@@ -102,6 +102,24 @@ test("API security: Google sign-in requires verified email before allow-list/dom
   } finally { db.close(); }
 });
 
+test("API security: HTTPS responses carry HSTS and API CSP", async () => {
+  const { db, request } = httpFixture();
+  try {
+    const res = await request("/api/health", undefined, "https://service.example");
+    assert.match(res.headers.get("strict-transport-security") ?? "", /max-age=/);
+    assert.match(
+      res.headers.get("content-security-policy") ?? "",
+      /default-src 'none'/,
+    );
+
+    // 로컬 HTTP 개발에서는 HSTS 를 보내지 않는다.
+    const http = await request("/api/health");
+    assertEquals(http.headers.get("strict-transport-security"), null);
+  } finally {
+    db.close();
+  }
+});
+
 test("photo upload endpoints reject non-multipart bodies with 400", async () => {
   const { db, request, member } = httpFixture();
   try {

@@ -20,6 +20,12 @@ export const apiSecurityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => 
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
   c.header("Referrer-Policy", "no-referrer");
+  // API 응답은 문서가 아니다 — 무엇도 로드하지 못하게 막는다.
+  c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  // HSTS 는 HTTPS 응답에만 — 로컬 HTTP 개발에서 브라우저가 https 로 고정되지 않게.
+  if (new URL(c.req.url).protocol === "https:") {
+    c.header("Strict-Transport-Security", "max-age=31536000");
+  }
   await next();
   if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
 };
