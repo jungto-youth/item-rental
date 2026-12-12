@@ -1230,6 +1230,77 @@ try {
     await context.close();
   }
 
+  // 3-3-1) 하단 바에서 부분 실패하면 결과 알림이 뷰포트 안에 보이고,
+  //        실패 줄의 '다시 시도'는 그 줄 1건만 보낸다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    let batchCalls = 0;
+    const bodies = [];
+    await page.route("**/api/reservations/batch", async (route) => {
+      const body = route.request().postDataJSON();
+      bodies.push(body);
+      batchCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const results = (body.items ?? []).map((line) =>
+        batchCalls === 1 && line.item_id === 102
+          ? { item_id: line.item_id, ok: false, error: "no_availability" }
+          : {
+              item_id: line.item_id,
+              ok: true,
+              group_id: `g-${line.item_id}`,
+              segments: [{ id: line.item_id, status: "pending", qty: line.qty }],
+            },
+      );
+      await route.fulfill({ status: 201, json: { results } });
+    });
+    await page.goto(new URL("cart", base).href);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "item-rental:cart:v1:member",
+        JSON.stringify([{ itemId: 101, qty: 1 }, { itemId: 102, qty: 1 }]),
+      ),
+    );
+    await page.reload();
+    await page.locator(".cart-line").first().waitFor();
+    await page.getByLabel("메모 *").fill("부분 실패 확인");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page
+      .locator(".mobile-checkout-bar")
+      .getByRole("button", { name: "대여 신청", exact: true })
+      .tap();
+    await page.getByText(/1종을 접수했습니다. 1종은 접수되지 않았습니다/).waitFor();
+    await page.waitForFunction(() => {
+      const notice = document.querySelector("#cart-result");
+      if (!notice) return false;
+      const rect = notice.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    });
+    const box = await page.locator("#cart-result").boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 844, `알림이 뷰포트 밖: ${JSON.stringify(box)}`);
+    await page.waitForFunction(() => document.activeElement?.id === "cart-result");
+    const failedLine = page.locator(".cart-line").filter({ hasText: "주차콘" });
+    const retry = failedLine.getByRole("button", { name: "다시 시도" });
+    await retry.tap();
+    await page.waitForFunction(() => {
+      const retryButton = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent?.trim() === "다시 시도",
+      );
+      return retryButton?.disabled === true;
+    });
+    await page.getByText("2종을 신청했습니다", { exact: true }).waitFor();
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(bodies[1].items.map((line) => line.item_id), [102]);
+    assert.equal(await page.evaluate(() => document.activeElement?.id !== "cart-result"), true);
+    console.log("PASS partial failure notice is visible and retries one line");
+    await context.close();
+  }
+
   // 3-4) 담기 칩을 다시 누르면 장바구니에서 빠진다 — 카드에서 수량을 늘리지 않는다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

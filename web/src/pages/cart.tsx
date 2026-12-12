@@ -94,6 +94,7 @@ export default function Cart() {
   const [dueDate, setDueDate] = createSignal(defaultDueDateKst());
   const [errors, setErrors] = createSignal<Map<number, string>>(new Map());
   const [submitting, setSubmitting] = createSignal(false);
+  const [retrying, setRetrying] = createSignal<number | null>(null);
   const [message, setMessage] = createSignal("");
   const [result, setResult] = createSignal<SubmitSummary | null>(null);
 
@@ -103,12 +104,25 @@ export default function Cart() {
   // 모바일 하단 바에서 제출했을 때만 오류 위치로 스크롤한다.
   let fromMobileBar = false;
   let memoEl: HTMLInputElement | HTMLTextAreaElement | undefined;
+  let resultNotice: HTMLDivElement | undefined;
 
   const revealCheckout = () => {
     const form = document.getElementById("cart-checkout");
     if (!form) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     form.scrollIntoView({
+      block: "center",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
+
+  // 부분 실패 결과는 목록 위쪽에 있다 — 하단 바에서 제출했다면 화면 밖이므로
+  // 결과 알림으로 이동해 스크린리더와 눈이 모두 도착하게 한다.
+  const revealResult = () => {
+    if (!resultNotice) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultNotice.focus({ preventScroll: true });
+    resultNotice.scrollIntoView({
       block: "center",
       behavior: reduced ? "auto" : "smooth",
     });
@@ -238,7 +252,9 @@ export default function Cart() {
 
   const allSucceeded = () => {
     const summary = result();
-    return summary !== null && summary.failures.length === 0;
+    return (
+      summary !== null && summary.failures.length === 0 && cart.count() === 0
+    );
   };
 
   const clearError = (itemId: number) => {
@@ -249,6 +265,19 @@ export default function Cart() {
       return next;
     });
   };
+
+  const postBatch = (targets: CartLine[]) =>
+    api<{ results: CartReservationResult[] }>("/api/reservations/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        items: targets.map((line) => ({
+          item_id: line.itemId,
+          qty: line.qty,
+        })),
+        memo: memo().trim(),
+        due_date: dueDate(),
+      }),
+    });
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -287,20 +316,7 @@ export default function Cart() {
 
     setSubmitting(true);
     try {
-      const response = await api<{ results: CartReservationResult[] }>(
-        "/api/reservations/batch",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            items: targets.map((line) => ({
-              item_id: line.itemId,
-              qty: line.qty,
-            })),
-            memo: memo().trim(),
-            due_date: dueDate(),
-          }),
-        },
-      );
+      const response = await postBatch(targets);
 
       const nextErrors = new Map<number, string>();
       const failures: Failure[] = [];
@@ -334,6 +350,7 @@ export default function Cart() {
       // 성공한 줄만 장바구니에서 뺀다 — 실패한 줄은 사유와 함께 남겨 바로 재시도한다.
       cart.removeMany(succeeded);
       setResult({ ok, now, wait, failures });
+      if (failures.length > 0) requestAnimationFrame(revealResult);
 
       if (failures.length === 0) {
         setMemo("");
@@ -353,6 +370,77 @@ export default function Cart() {
       if (fromBar) revealCheckout();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // 실패한 줄 하나만 다시 보낸다 — 성공한 줄은 이미 장바구니에서 빠져 있어
+  // 전체 제출과 섞이지 않고, 중복 신청도 생기지 않는다.
+  const retryLine = async (itemId: number) => {
+    if (submitting() || retrying() !== null) return;
+    const line = cart.lines().find((entry) => entry.itemId === itemId);
+    if (!line) return;
+
+    if (!memo().trim()) {
+      setMemoError("메모를 입력해 주세요.");
+      memoEl?.focus();
+      return;
+    }
+    if (needsDueDate() && !isDueDateInRange(dueDate())) {
+      setMessage("반납 예정일을 내일부터 30일 이내로 선택해 주세요.");
+      revealCheckout();
+      return;
+    }
+
+    setMessage("");
+    setRetrying(itemId);
+    try {
+      const response = await postBatch([line]);
+      const entry = response.results.find((result) => result.item_id === itemId);
+      if (!entry) {
+        setMessage("다시 시도하지 못했습니다 — 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+      if (entry.ok) {
+        const now = entry.segments
+          .filter((segment) => segment.status === "pending")
+          .reduce((sum, segment) => sum + segment.qty, 0);
+        const wait = entry.segments
+          .filter((segment) => segment.status === "reserved")
+          .reduce((sum, segment) => sum + segment.qty, 0);
+        cart.remove(itemId);
+        clearError(itemId);
+        setResult((previous) =>
+          previous
+            ? {
+                ok: previous.ok + 1,
+                now: previous.now + now,
+                wait: previous.wait + wait,
+                failures: previous.failures.filter(
+                  (failure) => failure.itemId !== itemId,
+                ),
+              }
+            : previous,
+        );
+      } else {
+        const reason = failureText(entry);
+        setErrors((previous) => new Map(previous).set(itemId, reason));
+        setResult((previous) =>
+          previous
+            ? {
+                ...previous,
+                failures: previous.failures.map((failure) =>
+                  failure.itemId === itemId
+                    ? { ...failure, reason }
+                    : failure,
+                ),
+              }
+            : previous,
+        );
+      }
+    } catch (error) {
+      setMessage(submitErrorText(error));
+    } finally {
+      setRetrying(null);
     }
   };
 
@@ -473,7 +561,12 @@ export default function Cart() {
             </Show>
 
             <Show when={result() && result()!.failures.length > 0}>
-              <div class="mb-4 block">
+              <div
+                id="cart-result"
+                class="mb-4 block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-1"
+                tabindex="-1"
+                ref={resultNotice}
+              >
                 <Notice
                   tone={result()!.ok > 0 ? "info" : "danger"}
                   alert={result()!.ok === 0}
@@ -597,12 +690,22 @@ export default function Cart() {
                             </Show>
 
                             <Show when={errors().get(line.itemId)}>
-                              <p
-                                class="mt-2 text-fine leading-normal text-danger"
-                                role="status"
-                              >
-                                {errors().get(line.itemId)}
-                              </p>
+                              <div class="mt-2 flex items-center gap-3">
+                                <p
+                                  class="m-0 text-fine leading-normal text-danger"
+                                  role="status"
+                                >
+                                  {errors().get(line.itemId)}
+                                </p>
+                                <TextButton
+                                  class="shrink-0"
+                                  loading={retrying() === line.itemId}
+                                  disabled={submitting() || retrying() !== null}
+                                  onClick={() => void retryLine(line.itemId)}
+                                >
+                                  다시 시도
+                                </TextButton>
+                              </div>
                             </Show>
                           </div>
                         </div>
