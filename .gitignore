@@ -18,12 +18,22 @@ dist/
 # (items.csv·review.csv·xa-review.csv)은 커밋한다. 공개 repo 에서 "어떻게 옮겼는지"가
 # 남아야 하고, 재실행 없이도 원본을 대조할 수 있다.
 
-# DB 스크립트 생성물 (db:seed·db:import-items·db:export-neon)
+# DB 스크립트 생성물 (db:seed·db:import-items)
 server/scripts/out/
 
-# 시각 회귀 실패 시 저장되는 현재 스크린샷 (기준 이미지는 커밋한다)
+# 브라우저 스모크가 남기는 현재 스크린샷 (기준선 픽셀 비교는 하지 않는다)
 web/tests/visual/current/
 
 # 디자인 값은 tokens.css 가 단일 출처다 (docs/design/design-system.md 참고).
 # 예전 pen.dev 원본은 더 이상 쓰지 않지만, 실수로 커밋되지 않게 계속 무시한다.
 item-rental.pen
+
+# 시각 브레인스토밍 스파이크 (visual companion)
+.superpowers/
+
+# 에이전트 스킬 설치물 (로컬 스크래치 — lock 파일의 경로도 저장소 구조와 다르다)
+.agents/
+skills-lock.json
+
+# 디자인 A/B 탐색 산출물 (HTML·PNG·초안 메모). 확정된 결정은 docs/design/ 으로 옮긴다.
+design/
