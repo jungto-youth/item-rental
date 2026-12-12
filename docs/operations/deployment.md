@@ -87,6 +87,28 @@ npx wrangler secret put TELEGRAM_CHAT_ID
 `scheduled` 핸들러가 맡는다. 같은 날 중복 전송을 막기 위해 `notification_log` 테이블
 (`0016_notification_log.sql`)을 쓰므로, 배포 전에 마이그레이션을 적용한다.
 
+## 데이터 마이그레이션이 있는 릴리스
+
+마이그레이션이 기존 코드와 호환되지 않을 수 있으면 **코드를 먼저 배포하고 마이그레이션을 나중에**
+적용한다. 2026-12 기준 `0018_members_email_lower_unique.sql`이 그런 경우다 — 구 코드는
+대소문자 구분 조회 + `ON CONFLICT (email)`이라 `lower(email)` 유니크 인덱스와 충돌한다.
+
+1. **사전 검사** (0건이어야 적용 가능)
+   ```sql
+   -- 0018: 대소문자만 다른 중복 회원
+   SELECT lower(email) AS normalized, COUNT(*) AS n, group_concat(id) AS ids
+   FROM members GROUP BY lower(email) HAVING COUNT(*) > 1;
+
+   -- 0020: 보유 수량 1 미만
+   SELECT id, name, total_qty FROM items WHERE total_qty < 1;
+   ```
+   중복이 있으면 이력이 많은 행을 기준으로 수동 정리한다. 자동 삭제·병합은 하지 않는다.
+2. **백업** — D1 export 또는 스냅샷.
+3. **코드 배포** — `npm run build && npm run check:production && wrangler deploy`
+4. **마이그레이션 적용** — `npx wrangler d1 migrations apply item-rental-db --remote`
+5. **배포 후 확인** — 혼합 대소문자 계정 로그인, 목록 검색·페이지네이션, 관리자 취소,
+   사진 업로드, CSP/HSTS 헤더.
+
 ## 보안 헤더
 
 - 정적 SPA 헤더는 `web/public/_headers`가 소유한다. 빌드하면 `web/dist/_headers`로 복사되어

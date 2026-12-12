@@ -263,11 +263,22 @@ export async function getReservationNotices(
 }
 
 // ===== 내 대여 조회 () =====
+export type MyReservationScope = "all" | "active" | "history";
+
 export async function getMyReservations(
   db: Sql,
   memberId: string,
-  opts: { limit?: number; offset?: number } = {},
+  opts: { limit?: number; offset?: number; scope?: MyReservationScope } = {},
 ): Promise<MyReservation[]> {
+  const scope = opts.scope ?? "all";
+  // 활성은 페이지와 무관하게 전부 내린다 — 오래된 대여 중 건이 첫 페이지 밖으로 밀리지 않게.
+  const scopeWhere =
+    scope === "active"
+      ? " AND r.status IN ('pending', 'reserved', 'rented')"
+      : scope === "history"
+        ? " AND r.status IN ('returned', 'cancelled', 'rejected')"
+        : "";
+  const paged = scope !== "active";
   const rows = (await db.query(
     `SELECT r.id, r.item_id, items.name AS item_name,
             (SELECT '/api/photos/' || COALESCE(p.thumb_r2_key, p.r2_key) || '?access=members' FROM item_photos p
@@ -293,10 +304,10 @@ export async function getMyReservations(
                       WHERE reservation_id = r.id ORDER BY sort_order) p) AS return_photos
        FROM reservations r
        JOIN items ON items.id = r.item_id
-      WHERE r.member_id = ?1
+      WHERE r.member_id = ?1${scopeWhere}
       ORDER BY r.created_at DESC
-      LIMIT ?2 OFFSET ?3`,
-    [memberId, opts.limit ?? 50, opts.offset ?? 0],
+      ${paged ? "LIMIT ?2 OFFSET ?3" : ""}`,
+    paged ? [memberId, opts.limit ?? 50, opts.offset ?? 0] : [memberId],
   )) as (Omit<MyReservation, "is_overdue" | "return_photos"> & {
     is_overdue: number;
     return_photos: unknown;

@@ -22,8 +22,9 @@ import { Skeleton } from "../components/ui/skeleton";
 export default function MyRentals() {
   const [loading, setLoading] = createSignal(true);
   const [loadingMore, setLoadingMore] = createSignal(false);
-  const [hasMore, setHasMore] = createSignal(false);
-  const [reservations, setReservations] = createSignal<MyReservation[]>([]);
+  const [historyHasMore, setHistoryHasMore] = createSignal(false);
+  const [active, setActive] = createSignal<MyReservation[]>([]);
+  const [history, setHistory] = createSignal<MyReservation[]>([]);
   const [message, setMessage] = createSignal("");
   const [messageTone, setMessageTone] = createSignal<"info" | "success" | "error">(
     "info",
@@ -36,43 +37,70 @@ export default function MyRentals() {
     null,
   );
 
-  const loadGen = createGeneration();
+  const activeGen = createGeneration();
+  const historyGen = createGeneration();
 
-  const loadReservations = async (offset = 0, append = false) => {
-    const gen = loadGen.next();
+  // 활성(pending/reserved/rented)은 페이지와 무관하게 전부 — 오래된 대여 중 건이
+  // 이력 페이지 밖으로 밀려 "현재 대여 중"이 비어 보이지 않게 한다.
+  const loadActive = async () => {
+    const gen = activeGen.next();
+    try {
+      const res = await api<MyReservationListResponse>(
+        "/api/reservations/mine?scope=active",
+      );
+      if (!activeGen.isCurrent(gen)) return;
+
+      setActive(res.reservations);
+    } catch (err) {
+      if (!activeGen.isCurrent(gen)) return;
+      setMessage(
+        errorText(err, "대여 내역을 불러오지 못했습니다"),
+      );
+      setMessageTone("error");
+    }
+  };
+
+  const loadHistory = async (offset = 0, append = false) => {
+    const gen = historyGen.next();
     if (append) setLoadingMore(true);
     try {
       const params = new URLSearchParams({
+        scope: "history",
         limit: "30",
         offset: String(offset),
       });
       const res = await api<MyReservationListResponse>(
         `/api/reservations/mine?${params.toString()}`,
       );
-      if (!loadGen.isCurrent(gen)) return;
-      setReservations(
-        append ? [...reservations(), ...res.reservations] : res.reservations,
+      if (!historyGen.isCurrent(gen)) return;
+
+      setHistory(
+        append ? [...history(), ...res.reservations] : res.reservations,
       );
-      setHasMore(res.hasMore);
+      setHistoryHasMore(res.hasMore);
     } catch (err) {
-      if (!loadGen.isCurrent(gen)) return;
+      if (!historyGen.isCurrent(gen)) return;
       setMessage(
         errorText(err, "대여 내역을 불러오지 못했습니다"),
       );
       setMessageTone("error");
     } finally {
-      if (loadGen.isCurrent(gen)) setLoadingMore(false);
+      if (historyGen.isCurrent(gen)) setLoadingMore(false);
     }
+  };
+
+  const reload = async () => {
+    await Promise.all([loadActive(), loadHistory(0, false)]);
   };
 
   onSettled(() => {
     void (async () => {
       try {
         const user = await session.ensure();
-        if (user) await loadReservations();
+
+        if (user) await reload();
+
       } finally {
-        // 세션 확인과 대여 조회가 모두 끝나야 목록을 그린다 —
-        // 먼저 끝난 쪽이 빈 상태를 잠깐 보여주지 않게
         setLoading(false);
       }
     })();
@@ -89,7 +117,7 @@ export default function MyRentals() {
         }을 취소했습니다`,
       );
       setMessageTone("success");
-      await loadReservations();
+      await reload();
     } catch (err) {
       setMessage(errorText(err, "취소하지 못했습니다"));
       setMessageTone("error");
@@ -102,7 +130,7 @@ export default function MyRentals() {
     setReturnTarget(null);
     setMessage(result.message);
     setMessageTone(result.tone);
-    await loadReservations();
+    await reload();
   };
 
   const onReturn = (reservation: MyReservation) => {
@@ -187,22 +215,16 @@ export default function MyRentals() {
         >
           {(_current) => {
             const pendingList = () =>
-              reservations().filter(
+              active().filter(
                 (reservation) => reservation.status === "pending",
               );
             const reservedList = () =>
-              reservations().filter(
+              active().filter(
                 (reservation) => reservation.status === "reserved",
               );
             const rentedList = () =>
-              reservations().filter((reservation) => reservation.status === "rented");
-            const historyList = () =>
-              reservations().filter(
-                (reservation) =>
-                  reservation.status === "returned" ||
-                  reservation.status === "cancelled" ||
-                  reservation.status === "rejected",
-              );
+              active().filter((reservation) => reservation.status === "rented");
+            const historyList = () => history();
 
             return (
               <>
@@ -443,13 +465,13 @@ export default function MyRentals() {
                             )}
                           </For>
                         </div>
-                        <Show when={hasMore()}>
+                        <Show when={historyHasMore()}>
                           <div class="mt-4 flex justify-center">
                             <Button
                               variant="secondary"
                               loading={loadingMore()}
                               onClick={() =>
-                                void loadReservations(reservations().length, true)
+                                void loadHistory(history().length, true)
                               }
                             >
                               더 보기

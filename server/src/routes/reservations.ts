@@ -299,14 +299,20 @@ reservationsRoute.post("/batch", async (c) => {
 reservationsRoute.get("/mine", async (c) => {
   const user = c.get("user")!;
   const db: Sql = getDb(c.env);
+  const scopeRaw = c.req.query("scope");
+  if (scopeRaw && !["all", "active", "history"].includes(scopeRaw)) {
+    return c.json({ error: "bad_scope" }, 400);
+  }
+  const scope = (scopeRaw ?? "all") as "all" | "active" | "history";
   const { limit, offset } = pageParams(c.req.query("limit"), c.req.query("offset"), 30);
   const rows = await getMyReservations(db, user.id, {
-    limit: limit + 1,
+    scope,
+    limit: scope === "active" ? undefined : limit + 1,
     offset,
   });
-  const hasMore = rows.length > limit;
+  const hasMore = scope === "active" ? false : rows.length > limit;
   const body: MyReservationListResponse = {
-    reservations: rows.slice(0, limit),
+    reservations: scope === "active" ? rows : rows.slice(0, limit),
     hasMore,
   };
   return c.json(body);

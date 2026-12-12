@@ -417,9 +417,27 @@ async function mockApi(page, user, options = {}) {
     }
     return route.fallback();
   });
-  await page.route("**/api/reservations/mine**", (route) =>
-    route.fulfill({ json: { reservations: RESERVATIONS, hasMore: false } }),
-  );
+  await page.route("**/api/reservations/mine**", (route) => {
+    const url = new URL(route.request().url());
+    const scope = url.searchParams.get("scope") ?? "all";
+    const limit = Number(url.searchParams.get("limit") ?? "30");
+    const offset = Number(url.searchParams.get("offset") ?? "0");
+    const activeStatuses = new Set(["pending", "reserved", "rented"]);
+    let rows = RESERVATIONS;
+    if (scope === "active") {
+      rows = RESERVATIONS.filter((row) => activeStatuses.has(row.status));
+    } else if (scope === "history") {
+      rows = RESERVATIONS.filter((row) => !activeStatuses.has(row.status));
+    }
+    const pageRows =
+      scope === "active" ? rows : rows.slice(offset, offset + limit);
+    return route.fulfill({
+      json: {
+        reservations: pageRows,
+        hasMore: scope !== "active" && offset + limit < rows.length,
+      },
+    });
+  });
   await page.route("**/api/inquiries**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/inquiries/mine") {
@@ -1004,6 +1022,55 @@ try {
       "관리자 취소 라우트를 호출해야 한다",
     );
     console.log("PASS admin cancels a rented reservation");
+    await context.close();
+  }
+
+  // 1-16) 오래된 대여 중 건은 이력이 30건을 넘어도 활성 목록에 남는다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const baseReturned = RESERVATIONS[1];
+    const rows = [
+      {
+        ...RESERVATIONS[0],
+        id: 1000,
+        item_name: "오래된 대여",
+        status: "rented",
+        created_at: "2020-01-01T00:00:00.000Z",
+      },
+      ...Array.from({ length: 31 }, (_, index) => ({
+        ...baseReturned,
+        id: 2000 + index,
+        item_name: `반납 ${index + 1}`,
+        status: "returned",
+        created_at: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
+      })),
+    ];
+    await mockApi(page, MEMBER);
+    await page.route("**/api/reservations/mine**", (route) => {
+      const url = new URL(route.request().url());
+      const scope = url.searchParams.get("scope") ?? "all";
+      const limit = Number(url.searchParams.get("limit") ?? "30");
+      const offset = Number(url.searchParams.get("offset") ?? "0");
+      let pageRows = rows;
+      if (scope === "active") pageRows = rows.filter((row) => row.status === "rented");
+      else if (scope === "history") pageRows = rows.filter((row) => row.status !== "rented");
+      else pageRows = rows;
+      const sliced = scope === "active" ? pageRows : pageRows.slice(offset, offset + limit);
+      return route.fulfill({
+        json: {
+          reservations: sliced,
+          hasMore: scope !== "active" && offset + limit < pageRows.length,
+        },
+      });
+    });
+    await page.goto(new URL("my/rentals", base).href);
+    await page.getByText(/오래된 대여/).waitFor();
+    await page.locator("summary", { hasText: "대여 이력" }).click();
+    await page.getByText(/반납 30 ·/).waitFor();
+    await page.getByRole("button", { name: "더 보기" }).click();
+    await page.getByText(/반납 31 ·/).waitFor();
+    console.log("PASS old active rental survives history pagination");
     await context.close();
   }
 

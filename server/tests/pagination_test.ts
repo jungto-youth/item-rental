@@ -87,6 +87,71 @@ test("admin inquiries: status filter, counts, pagination", async () => {
   }
 });
 
+test("my reservations: active scope is complete and history excludes active", async () => {
+  const { db, request, cookie } = httpFixture();
+  try {
+    const member = await cookie("member");
+    db.exec(`INSERT INTO items (id, name, total_qty) VALUES (1, '텐트', 5);`);
+    // 오래된 대여 중 1건 + 그 뒤의 반납 이력 31건
+    db.prepare(
+      "INSERT INTO reservations (item_id, member_id, status, qty, created_at) VALUES (1, 'member', 'rented', 1, '2020-01-01T00:00:00.000Z')",
+    ).run();
+    for (let i = 1; i <= 31; i++) {
+      db.prepare(
+        "INSERT INTO reservations (item_id, member_id, status, qty, created_at) VALUES (1, 'member', 'returned', 1, ?)",
+      ).run(`2026-01-${String(i).padStart(2, "0")}T00:00:00.000Z`);
+    }
+
+    const active = await request("/api/reservations/mine?scope=active", {
+      headers: { cookie: member },
+    });
+    const activeBody = (await active.json()) as {
+      reservations: { status: string }[];
+      hasMore: boolean;
+    };
+    expect(activeBody.reservations.map((r) => r.status)).toEqual(["rented"]);
+    expect(activeBody.hasMore).toBe(false);
+
+    const history = await request(
+      "/api/reservations/mine?scope=history&limit=30",
+      { headers: { cookie: member } },
+    );
+    const historyBody = (await history.json()) as {
+      reservations: { status: string }[];
+      hasMore: boolean;
+    };
+    expect(historyBody.reservations).toHaveLength(30);
+    expect(historyBody.hasMore).toBe(true);
+    expect(historyBody.reservations.every((r) => r.status === "returned")).toBe(true);
+
+    const last = await request(
+      "/api/reservations/mine?scope=history&limit=30&offset=30",
+      { headers: { cookie: member } },
+    );
+    const lastBody = (await last.json()) as {
+      reservations: unknown[];
+      hasMore: boolean;
+    };
+    expect(lastBody.reservations).toHaveLength(1);
+    expect(lastBody.hasMore).toBe(false);
+  } finally {
+    db.close();
+  }
+});
+
+test("my reservations: unknown scope is rejected", async () => {
+  const { db, request, cookie } = httpFixture();
+  try {
+    const member = await cookie("member");
+    const res = await request("/api/reservations/mine?scope=unknown", {
+      headers: { cookie: member },
+    });
+    expect(res.status).toBe(400);
+  } finally {
+    db.close();
+  }
+});
+
 test("my reservations and inquiries paginate with hasMore", async () => {
   const { db, request, cookie } = httpFixture();
   try {
