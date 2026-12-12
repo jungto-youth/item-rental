@@ -6,6 +6,7 @@ import { navigate } from "../router";
 import type { MyReservation, MyReservationListResponse } from "../types";
 import { fmtKstDate } from "../utils/date";
 import { confirmDialog } from "../utils/confirm";
+import { createGeneration } from "../utils/generation";
 import { Button } from "../components/ui/button";
 import { Empty } from "../components/ui/empty";
 import { PageHeader } from "../components/ui/page-header";
@@ -35,7 +36,10 @@ export default function MyRentals() {
     null,
   );
 
+  const loadGen = createGeneration();
+
   const loadReservations = async (offset = 0, append = false) => {
+    const gen = loadGen.next();
     if (append) setLoadingMore(true);
     try {
       const params = new URLSearchParams({
@@ -45,17 +49,19 @@ export default function MyRentals() {
       const res = await api<MyReservationListResponse>(
         `/api/reservations/mine?${params.toString()}`,
       );
+      if (!loadGen.isCurrent(gen)) return;
       setReservations(
         append ? [...reservations(), ...res.reservations] : res.reservations,
       );
       setHasMore(res.hasMore);
     } catch (err) {
+      if (!loadGen.isCurrent(gen)) return;
       setMessage(
         errorText(err, "대여 내역을 불러오지 못했습니다"),
       );
       setMessageTone("error");
     } finally {
-      setLoadingMore(false);
+      if (loadGen.isCurrent(gen)) setLoadingMore(false);
     }
   };
 

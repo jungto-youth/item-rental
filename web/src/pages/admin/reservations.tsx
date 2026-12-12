@@ -20,6 +20,7 @@ import { ReturnDialog, type ReturnDialogResult } from "../../components/features
 import { ReturnPhotoStrip } from "../../components/features/rental/return-photo-strip";
 import { RentalPeriodPicker } from "../../components/features/rental/rental-period-picker";
 import { confirmDialog } from "../../utils/confirm";
+import { createGeneration } from "../../utils/generation";
 
 type Filter = "" | ReservationStatus | "overdue";
 
@@ -65,7 +66,10 @@ export default function AdminReservations() {
   // 단건 승인·일괄 승인·일괄 거절이 겹치지 않게 한 잠금으로 묶는다.
   const busy = () => processingId() !== null || batchBusy() || batchRejectBusy();
 
+  const loadGen = createGeneration();
+
   const reload = async (quiet = false) => {
+    const gen = loadGen.next();
     setError("");
     if (!quiet) setLoading(true);
     try {
@@ -73,6 +77,7 @@ export default function AdminReservations() {
         reservations: AdminReservation[];
         truncated?: boolean;
       }>("/api/admin/reservations");
+      if (!loadGen.isCurrent(gen)) return;
       setReservations(res.reservations);
       setTruncated(res.truncated === true);
       // 사라진 행의 선택만 지운다 — 일괄 처리에서 실패한 행은 선택된 채로 남겨
@@ -84,11 +89,12 @@ export default function AdminReservations() {
         return next.size === prev.size ? prev : next;
       });
     } catch (err) {
+      if (!loadGen.isCurrent(gen)) return;
       setError(
         errorText(err, "대여 목록을 불러오지 못했습니다"),
       );
     } finally {
-      if (!quiet) setLoading(false);
+      if (loadGen.isCurrent(gen) && !quiet) setLoading(false);
     }
   };
 

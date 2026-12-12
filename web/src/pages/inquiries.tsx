@@ -5,6 +5,7 @@ import { session } from "../context/session";
 import type { InquirySummary, MyInquiryListResponse } from "../types";
 import { navigate } from "../router";
 import { fmtKstDate } from "../utils/date";
+import { createGeneration } from "../utils/generation";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Empty } from "../components/ui/empty";
@@ -19,7 +20,10 @@ export default function Inquiries() {
   const [inquiries, setInquiries] = createSignal<InquirySummary[]>([]);
   const [error, setError] = createSignal("");
 
+  const loadGen = createGeneration();
+
   const load = async (offset = 0, append = false) => {
+    const gen = loadGen.next();
     setError("");
     if (append) setLoadingMore(true);
     try {
@@ -30,17 +34,21 @@ export default function Inquiries() {
       const res = await api<MyInquiryListResponse>(
         `/api/inquiries/mine?${params.toString()}`,
       );
+      if (!loadGen.isCurrent(gen)) return;
       setInquiries(
         append ? [...inquiries(), ...res.inquiries] : res.inquiries,
       );
       setHasMore(res.hasMore);
     } catch (err) {
+      if (!loadGen.isCurrent(gen)) return;
       setError(
         errorText(err, "문의 내역을 불러오지 못했습니다"),
       );
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (loadGen.isCurrent(gen)) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
 
