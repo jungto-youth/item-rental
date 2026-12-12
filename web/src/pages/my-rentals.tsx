@@ -288,6 +288,7 @@ export default function MyRentals() {
                                   actions={
                                     <Button
                                       variant="danger"
+                                      class="max-sm:[&>button]:min-h-11"
                                       loading={
                                         mine() &&
                                         processing()?.kind === "cancel"
@@ -328,6 +329,7 @@ export default function MyRentals() {
                                   actions={
                                     <Button
                                       variant="danger"
+                                      class="max-sm:[&>button]:min-h-11"
                                       loading={
                                         mine() &&
                                         processing()?.kind === "cancel"
@@ -397,7 +399,8 @@ export default function MyRentals() {
                                   }
                                   actions={
                                     <Button
-                                      variant="primary"
+                                      variant="secondary"
+                                      class="max-sm:[&>button]:min-h-11"
                                       disabled={blocked()}
                                       onClick={() => onReturn(reservation)}
                                     >

@@ -2345,6 +2345,37 @@ try {
     await context.close();
   }
 
+  // 16-1-5) 행 반납은 secondary·모바일 44px, 모달 확인만 primary다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    const row = page.locator(".reservation-row").filter({ hasText: "10/30 청년 모임" });
+    await row.waitFor();
+    const button = row.getByRole("button", { name: "반납하기" });
+    const box = await button.boundingBox();
+    assert.ok(box && box.height >= 44, `반납 버튼 높이: ${box?.height}`);
+    const bg = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(bg, "rgb(255, 255, 255)", "행 반납은 secondary여야 한다");
+    const pending = page.locator(".reservation-row").filter({ hasText: "주말 캠핑" });
+    const cancelBox = await pending.getByRole("button", { name: "신청 취소" }).boundingBox();
+    assert.ok(cancelBox && cancelBox.height >= 44, `취소 버튼 높이: ${cancelBox?.height}`);
+    await button.tap();
+    const confirm = page.getByRole("dialog").getByRole("button", { name: "반납 완료" });
+    assert.equal(
+      await confirm.evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(194, 65, 12)",
+      "모달 확인만 primary여야 한다",
+    );
+    console.log("PASS return row is secondary and 44px on mobile");
+    await context.close();
+  }
+
   // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
