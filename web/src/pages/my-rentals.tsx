@@ -151,7 +151,7 @@ export default function MyRentals() {
           ? "대기열에서 빠지며, 나중에 다시 신청할 수 있습니다."
           : "관리자 승인 전 신청을 취소합니다. 나중에 다시 신청할 수 있습니다.",
         confirmLabel: reserved ? "예약 취소" : "신청 취소",
-        cancelLabel: "취소",
+        cancelLabel: "그대로 두기",
         danger: true,
       }))
     )

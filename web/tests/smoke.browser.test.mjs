@@ -2290,6 +2290,33 @@ try {
     await context.close();
   }
 
+  // 16-1-3) '그대로 두기'는 API 없이 닫고, '신청 취소'만 취소를 호출한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    let cancels = 0;
+    await page.route("**/api/reservations/*/cancel", (route) => {
+      cancels += 1;
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto(new URL("my/rentals", base).href);
+    const row = page.locator(".reservation-row").filter({ hasText: "주말 캠핑" });
+    await row.getByRole("button", { name: "신청 취소", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "그대로 두기", exact: true }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(cancels, 0);
+    await row.getByRole("button", { name: "신청 취소", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "신청 취소", exact: true }).click();
+    await page.getByText(/신청을 취소했습니다/).waitFor();
+    assert.equal(cancels, 1);
+    console.log("PASS cancel dialog separates dismiss and destructive action");
+    await context.close();
+  }
+
   // 16-4) 진행 중 신청이 없어도 섹션 순서는 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -2804,7 +2831,7 @@ try {
     await row.waitFor();
     await row.getByRole("button", { name: "신청 취소", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "취소", exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "그대로 두기", exact: true }).waitFor();
     assert.ok(
       (await dialog
         .getByRole("button", { name: "신청 취소", exact: true })
