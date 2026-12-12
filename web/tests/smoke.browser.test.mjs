@@ -2428,6 +2428,41 @@ try {
     await context.close();
   }
 
+  // 16-1-7) 390×500 반납 모달은 스크롤 표시가 있고, 바닥에서 사라진다.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 500 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("my/rentals", base).href);
+    await page.getByRole("button", { name: "반납하기" }).first().tap();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    const cue = page.locator(".modal-scroll-cue");
+    await cue.waitFor();
+    assert.equal(await cue.isVisible(), true);
+    assert.notEqual(
+      await cue.evaluate((el) => getComputedStyle(el).backgroundImage),
+      "none",
+      "스크롤 표시에 그라데이션이 있어야 한다",
+    );
+    await dialog.locator(".modal-scroll-area").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await cue.count(), 0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "신청 취소" }).first().click();
+    const confirm = page.getByRole("dialog");
+    await confirm.waitFor();
+    assert.equal(await page.locator(".modal-scroll-cue").count(), 0);
+    console.log("PASS modal scroll cue appears only for overflowing content");
+    await context.close();
+  }
+
   // 16-4) 활성 대여가 있으면 섹션 순서가 고정된다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

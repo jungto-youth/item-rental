@@ -1,4 +1,4 @@
-import { Show, createEffect, createUniqueId } from "solid-js";
+import { Show, createEffect, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 type Props = {
@@ -17,6 +17,45 @@ let previousOverflow = "";
 export function Modal(props: Props) {
   const titleId = createUniqueId();
   let panel: HTMLDivElement | undefined;
+  let scrollArea: HTMLDivElement | undefined;
+  let resizeObserver: ResizeObserver | undefined;
+  const [scrollable, setScrollable] = createSignal(false);
+  const [atBottom, setAtBottom] = createSignal(true);
+
+  // 내용이 실제로 넘칠 때만 하단 페이드를 보여 준다. 바닥에 닿으면 숨긴다.
+  const updateScroll = () => {
+    const area = scrollArea;
+    if (!area) return;
+    const overflowing = area.scrollHeight > area.clientHeight + 1;
+    setScrollable(overflowing);
+    setAtBottom(
+      !overflowing ||
+        area.scrollTop + area.clientHeight >= area.scrollHeight - 1,
+    );
+  };
+
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!open) return;
+      queueMicrotask(() => {
+        updateScroll();
+        if (!scrollArea) return;
+        resizeObserver?.disconnect();
+        resizeObserver = new ResizeObserver(updateScroll);
+        resizeObserver.observe(scrollArea);
+        for (const child of Array.from(scrollArea.children)) {
+          resizeObserver.observe(child);
+        }
+      });
+      return () => {
+        resizeObserver?.disconnect();
+        resizeObserver = undefined;
+        setScrollable(false);
+        setAtBottom(true);
+      };
+    },
+  );
 
   const focusables = () =>
     panel
@@ -103,8 +142,18 @@ export function Modal(props: Props) {
               {props.title}
             </h3>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto p-0 leading-normal">
+          <div
+            ref={scrollArea}
+            class="modal-scroll-area min-h-0 flex-1 overflow-y-auto p-0 leading-normal"
+            onScroll={updateScroll}
+          >
             {props.children}
+            <Show when={scrollable() && !atBottom()}>
+              <div
+                class="modal-scroll-cue pointer-events-none sticky bottom-0 -mt-8 h-8 bg-linear-to-t from-surface to-transparent"
+                aria-hidden="true"
+              />
+            </Show>
           </div>
           <Show when={props.footer}>
             <div class="flex items-center justify-end gap-2 p-0">
