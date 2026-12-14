@@ -7,6 +7,7 @@
 // - 개발 중에는 원본 status/code 를 콘솔에 남겨 디버깅 정보를 보존한다.
 import { ApiError } from "./client";
 import { MAX_CART_LINES } from "../../../shared/cart";
+import { MAX_SEARCH_QUERY_LENGTH } from "../../../shared/search";
 
 const CODE_TEXT: Record<string, string> = {
   phone_required: "내 정보에서 연락처를 먼저 등록해 주세요.",
@@ -33,6 +34,7 @@ const CODE_TEXT: Record<string, string> = {
   bad_email: "이메일 형식을 확인해 주세요.",
   duplicate: "이미 등록된 값입니다.",
   request_too_large: "업로드할 수 있는 크기를 넘었습니다.",
+  query_too_long: `검색어가 너무 깁니다 — ${MAX_SEARCH_QUERY_LENGTH}자 이내로 입력해 주세요.`,
   too_many_requests: "요청이 너무 많습니다 — 잠시 후 다시 시도해 주세요.",
 };
 

@@ -14,6 +14,10 @@ import { session } from "../../../context/session";
 import { navigate } from "../../../router";
 import type { Item, ItemListResponse, ItemSearchResponse } from "../../../types";
 import { availableQty, queueCapacity } from "../../../utils/stock";
+import {
+  exceedsSearchTokenLimit,
+  SEARCH_TOKEN_LIMIT_NOTICE,
+} from "../../../utils/search-query";
 import type { JSX } from "@solidjs/web";
 import { Button } from "../../ui/button";
 import { Empty } from "../../ui/empty";
@@ -48,6 +52,8 @@ export function ItemExplorer(props: {
   const [noticeMsg, setNoticeMsg] = createSignal("");
   // 검색어와 키워드로 맞는 물품이 없어 의미 검색의 비슷한 물품만 나온 경우
   const [similarOnly, setSimilarOnly] = createSignal(false);
+  // 검색 요청이 진행 중인지 — 결과를 새로 그리지 않아도(스켈레톤 없이) 스크린리더에 알린다
+  const [searching, setSearching] = createSignal(false);
 
   const [adminItems, setAdminItems] = createSignal<Item[]>([]);
   const [adminLoading, setAdminLoading] = createSignal(false);
@@ -151,11 +157,16 @@ export function ItemExplorer(props: {
     const gen = ++fetchGen;
     const first = items().length === 0;
     if (first) setLoading(true);
+    if (props.q) setSearching(true);
     setError("");
     setNoticeMsg("");
     try {
       if (props.q) {
+        // 탭 조건은 서버가 후보 단계에서 적용한다 — 여기서 state 를 빠뜨리면
+        // 다른 탭 물품이 섞인 전체 랭킹 상위 30개를 받게 된다.
         const params = new URLSearchParams({ q: props.q });
+        const state = stateParam();
+        if (state) params.set("state", state);
         const res = await api<ItemSearchResponse>(`/api/items?${params}`);
         if (gen !== fetchGen || untrack(isAdmin)) return;
         setItems(res.items);
@@ -174,7 +185,11 @@ export function ItemExplorer(props: {
         errorText(err, "물품 목록을 불러오지 못했습니다"),
       );
     } finally {
-      if (gen === fetchGen && !untrack(isAdmin)) setLoading(false);
+      if (gen === fetchGen) {
+        // 관리자 화면으로 바뀌었어도 검색 상태는 닫아 둔다 — 돌아왔을 때 "검색 중"이 남지 않게
+        if (!untrack(isAdmin)) setLoading(false);
+        setSearching(false);
+      }
     }
   };
 
@@ -354,7 +369,9 @@ export function ItemExplorer(props: {
         setShown(PAGE_SIZE);
         if (isAdmin()) {
           void loadAdmin(0, false);
-        } else if (!props.q) {
+        } else {
+          // 검색 중에도 탭을 바꾸면 서버에 다시 물어야 한다 — 응답 30개는
+          // 이미 그 탭 기준으로 랭킹된 목록이라 화면에서 다시 거를 수 없다.
           setItems([]);
           setLoading(true);
           void fetchItems();
@@ -459,14 +476,37 @@ export function ItemExplorer(props: {
     await loadMore();
   };
 
+  // 화면에 보이는(탭까지 적용된) 목록. 검색이면 탭 조건은 서버가 이미 적용했다 —
+  // matchesTab 은 응답과 예약 상태가 어긋나는 경합을 막는 방어선이다.
+  const memberMatched = () =>
+    props.q ? items().filter((item) => matchesTab(item)) : items();
+
+  // 스크린리더 안내 — 검색 중인지, 결과가 몇 개인지.
+  // 빈 결과는 Empty(role=status), 비슷한 물품은 Notice(role=status)가 각자 안내하므로
+  // 여기서는 비워 두어 같은 내용이 두 번 읽히지 않게 한다. 첫 로드의 스켈레톤도 마찬가지다.
+  const searchStatus = () => {
+    if (!props.q || error() || loading()) return "";
+    if (searching()) return "검색 중…";
+    if (similarOnly()) return "";
+    const count = memberMatched().length;
+    return count === 0 ? "" : `검색 결과 ${count}개`;
+  };
+
   const renderMember = () => {
-    const matched = () =>
-      props.q ? items().filter((item) => matchesTab(item)) : items();
     const visible = () =>
-      props.q ? matched().slice(0, shown()) : matched();
+      props.q ? memberMatched().slice(0, shown()) : memberMatched();
 
     return (
       <>
+        <p class="sr-only" role="status" aria-live="polite" aria-label="검색 결과">
+          {searchStatus()}
+        </p>
+        {/* 서버는 상한을 넘는 단어를 조용히 무시한다 — 그 사실을 화면이 알려야 한다 */}
+        <Show when={props.q && exceedsSearchTokenLimit(props.q)}>
+          <div class="mb-4 block">
+            <Notice>{SEARCH_TOKEN_LIMIT_NOTICE}</Notice>
+          </div>
+        </Show>
         <Show when={error()}>
           {renderState(
             "error",
@@ -512,7 +552,7 @@ export function ItemExplorer(props: {
             </div>
           </Show>
           {renderGrid(visible, () =>
-            props.q ? matched().length > shown() : hasMore(),
+            props.q ? memberMatched().length > shown() : hasMore(),
           )}
         </Show>
       </>

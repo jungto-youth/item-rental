@@ -4,6 +4,7 @@ import { getDb, type Sql } from "../../db";
 import { requireAdmin } from "../../middleware/auth";
 import { validatePhotoFile, validateThumbFile } from "../../photo-upload";
 import { MAX_PHOTOS } from "../../../../shared/photo-limits";
+import { MAX_SEARCH_QUERY_LENGTH } from "../../../../shared/search";
 import {
   getAdminItem,
   createItem,
@@ -97,7 +98,9 @@ adminItemsRoute.get("/", async (c) => {
   // 검색어·상태는 회원 목록과 같은 서버 필터를 쓴다 — 1000건을 받아 클라이언트에서
   // 거르면 그보다 많은 물품을 찾을 수 없다.
   const q = (c.req.query("q") ?? "").trim();
-  if (q.length > 512) return c.json({ error: "query_too_long" }, 400);
+  if (q.length > MAX_SEARCH_QUERY_LENGTH) {
+    return c.json({ error: "query_too_long" }, 400);
+  }
   const stateRaw = c.req.query("state");
   const state =
     stateRaw === "rented" ||

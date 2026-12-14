@@ -5,6 +5,7 @@
 import type { Sql } from "../db";
 import type { Bindings } from "../types";
 import type { AvailabilityBadge, CatalogSummary } from "../../../shared/api-types";
+import { MAX_SEARCH_TOKENS } from "../../../shared/search";
 import type { ListItemRow } from "./items.service";
 import { parseJsonCol } from "./items.service";
 import { embed, getVectorCache } from "../embedding";
@@ -106,9 +107,9 @@ const REPAIR_SQL = `items.qty_repair > 0`;
 //   available = 지금 빌릴 수 있는 대여품 (종류)
 //   repair    = 수리 중 수량이 있는 물품 (종류)
 // WHERE 절과 COUNT 식이 같은 조건을 쓰도록 식 하나만 만든다.
-const stateExpr = (
-  state: "rented" | "available" | "reserved" | "repair" | null | undefined,
-): string => {
+export type ItemState = "rented" | "available" | "reserved" | "repair";
+
+const stateExpr = (state: ItemState | null | undefined): string => {
   if (state === "rented") return RENTED_SQL;
   if (state === "available") return RENTAL_AVAILABLE_SQL;
   if (state === "reserved") return RESERVED_SQL;
@@ -116,9 +117,7 @@ const stateExpr = (
   return "";
 };
 
-const stateWhere = (
-  state: "rented" | "available" | "reserved" | "repair" | null | undefined,
-): string => {
+const stateWhere = (state: ItemState | null | undefined): string => {
   const expr = stateExpr(state);
   return expr ? ` AND ${expr}` : "";
 };
@@ -170,7 +169,7 @@ export async function listItems(
     includeRetired?: boolean;
     q?: string;
     // 상태 탭 — null 이면 전체. summary·total 은 이 필터의 영향을 받지 않는다.
-    state?: "rented" | "available" | "reserved" | "repair" | null;
+    state?: ItemState | null;
   },
 ): Promise<BrowseList> {
   const retired = opts.includeRetired ?? false;
@@ -240,7 +239,11 @@ export async function listItems(
 // RRF에서 융합한다. 후보 상한 50 — RRF 전 단계 후보라 넉넉히 뽑아도 최종 상위 30에 걸러진다.
 const KEYWORD_CAP = 50;
 
-// 토큰 길이 분리 — [...t] 코드 포인트 기준(한글 1글자 = 1)으로 센다
+// 토큰 길이 분리 — [...t] 코드 포인트 기준(한글 1글자 = 1)으로 센다.
+// 긴 토큰은 FTS(AND), 짧은 토큰은 LIKE(OR·가중 점수)로 각각 독립 랭킹을 만든다.
+// 두 목록은 RRF 에서 같은 무게로 융합되므로, 혼합 검색("4인용 텐트")에서 짧은 토큰만
+// 맞는 후보도 긴 토큰 조건 없이 상위에 오를 수 있다 — 긴 토큰은 범위 제한이 아니라
+// 랭킹 신호다. 범위 제한으로 바꾸려면 정책을 먼저 확정하고 LIKE 쿼리를 FTS 로 좁힌다.
 export function splitKeywordTokens(tokens: string[]): { long: string[]; short: string[] } {
   const long: string[] = [];
   const short: string[] = [];
@@ -254,12 +257,26 @@ export function ftsQuery(tokens: string[]): string {
   return tokens.map((t) => `"${t.replace(/"/g, '""')}"`).join(" AND ");
 }
 
+// 검색 후보의 공통 조건 — 폐기(retired) 물품은 후보가 아니다. 최종 목록 SQL 이 한 번 더
+// 거르지만, 후보 상한(FTS 50·의미 8)을 폐기 물품이 차지하면 살아 있는 물품이 밀려난다.
+// FTS·LIKE 는 SQL 에서, 의미는 같은 조건으로 뽑은 id 집합에서 이 식을 공유한다.
+const candidateWhere = (state: ItemState | null): string =>
+  state
+    ? `items.lifecycle <> 'retired' AND ${stateExpr(state)}`
+    : `items.lifecycle <> 'retired'`;
+
 // FTS5 bm25 랭킹 — rowid = items.id. bm25 는 값이 작을수록 잘 맞는다.
-// FTS 행은 상태를 모르므로 폐기(retired) 물품은 최종 목록 SQL에서 걸러진다
-async function searchFtsRanked(db: Sql, tokens: string[]): Promise<number[]> {
+// 탭 조건(state)이 있으면 후보 단계에서 먼저 거른다 — 상위 N을 자른 뒤 화면에서
+// 거르면 30등 밖의 탭 일치 물품이 사라지기 때문이다.
+async function searchFtsRanked(
+  db: Sql,
+  tokens: string[],
+  state: ItemState | null,
+): Promise<number[]> {
   if (tokens.length === 0) return [];
   const rows = (await db.query(
     `SELECT rowid FROM items_fts WHERE items_fts MATCH ?1
+       AND rowid IN (SELECT items.id FROM items WHERE ${candidateWhere(state)})
      ORDER BY bm25(items_fts), rowid DESC LIMIT ${KEYWORD_CAP}`,
     [ftsQuery(tokens)],
   )) as { rowid: number }[];
@@ -297,15 +314,20 @@ function likeScoreExpr(tokens: string[]): { expr: string; params: string[] } {
   };
 }
 
-// 1-2글자 토큰 LIKE 폴백 — trigram 이 만들 수 없는 짧은 토큰의 랭킹 목록
-async function searchLikeRankedIds(db: Sql, tokens: string[]): Promise<number[]> {
+// 1-2글자 토큰 LIKE 폴백 — trigram 이 만들 수 없는 짧은 토큰의 랭킹 목록.
+// 탭·폐기 조건은 후보 단계에서 적용한다 (FTS 와 같은 근거).
+async function searchLikeRankedIds(
+  db: Sql,
+  tokens: string[],
+  state: ItemState | null,
+): Promise<number[]> {
   if (tokens.length === 0) return [];
   const { expr, params } = likeScoreExpr(tokens);
   const rows = (await db.query(
     `SELECT items.id AS rowid, ${expr} AS score
      FROM items
      LEFT JOIN locations l ON l.id = items.location_id
-     WHERE items.lifecycle <> 'retired' AND ${expr} > 0
+     WHERE ${candidateWhere(state)} AND ${expr} > 0
      ORDER BY score DESC, items.id DESC
      LIMIT ${KEYWORD_CAP}`,
     params,
@@ -344,11 +366,14 @@ const SEMANTIC_MIN_SIM = 0.25;
 /**
  * 의미 검색 랭킹 — 물품 id 목록(유사도 순). 실패해도 호출부를 죽이지 않고
  * 빈 배열을 돌려 키워드 결과만으로 검색이 계속되게 한다(폴백).
+ * allowed — 후보가 될 수 있는 id 집합(폐기 제외·탭 조건). 후보를 좁힌 뒤 상위 N을
+ * 고르려면 코사인 루프 안에서 걸러야 한다(자르고 나서 거르면 다른 후보가 자리를 차지한다).
  */
 async function semanticRankIds(
   env: Bindings,
   db: Sql,
   q: string,
+  allowed: Set<number>,
 ): Promise<number[]> {
   try {
     const qv = await embedQuery(env, q);
@@ -360,6 +385,7 @@ async function semanticRankIds(
     const cache = await getVectorCache(db);
     const scored: { id: number; sim: number }[] = [];
     for (const [id, { v, norm }] of cache) {
+      if (!allowed.has(id)) continue;
       let dot = 0;
       for (let i = 0; i < qv.length; i++) dot += qv[i] * v[i];
       const sim = dot / (qNorm * norm);
@@ -371,6 +397,18 @@ async function semanticRankIds(
     console.error("의미 검색 실패 — 키워드 결과만 사용", err);
     return [];
   }
+}
+
+// 후보가 될 수 있는 물품 id 집합 — 의미 후보를 거르는 데 쓴다.
+// FTS·LIKE 는 같은 식(candidateWhere)을 SQL 에 쓰므로 세 후보의 범위가 일치한다.
+async function candidateItemIds(
+  db: Sql,
+  state: ItemState | null,
+): Promise<Set<number>> {
+  const rows = (await db.query(
+    `SELECT items.id FROM items WHERE ${candidateWhere(state)}`,
+  )) as { id: number }[];
+  return new Set(rows.map((r) => r.id));
 }
 
 // ===== 가용 배지 =====
@@ -392,23 +430,27 @@ const SEARCH_RESULT_CAP = 30;
  * 안내하게 한다 (없는 물품을 검색해도 무관한 물품이 정답처럼 보이던 문제).
  * @param q - 검색어 (공백 분해, 최대 5토큰)
  * @param opts.withCategories - 관리자 요청: 행에 카테고리를 얹는다 (클라이언트 필터용)
+ * @param opts.state - 상태 탭. 후보 단계에서 거른 뒤 상위 30개를 고른다 — 화면이 받은
+ *   30개를 다시 거르면 탭 일치 물품이 30등 밖에서 사라지기 때문이다.
  */
 export async function searchHybrid(
   env: Bindings,
   db: Sql,
   q: string,
-  opts: { withCategories?: boolean } = {},
+  opts: { withCategories?: boolean; state?: ItemState | null } = {},
 ): Promise<{ items: ListItemWithBadge[]; similar: boolean }> {
-  // 토큰 처리: 단어 단위 (최대 5개 토큰)
-  const tokens = q.trim().split(/\s+/).filter(Boolean).slice(0, 5);
+  // 토큰 처리: 단어 단위 (최대 MAX_SEARCH_TOKENS 개 — 넘는 단어는 무시하고 화면이 안내한다)
+  const tokens = q.trim().split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TOKENS);
   if (tokens.length === 0) return { items: [], similar: false };
   const { long, short } = splitKeywordTokens(tokens);
+  const state = opts.state ?? null;
 
-  const [ftsIds, likeIds, semIds] = await Promise.all([
-    searchFtsRanked(db, long),
-    searchLikeRankedIds(db, short),
-    semanticRankIds(env, db, tokens.join(" ")),
+  const [ftsIds, likeIds, allowed] = await Promise.all([
+    searchFtsRanked(db, long, state),
+    searchLikeRankedIds(db, short, state),
+    candidateItemIds(db, state),
   ]);
+  const semIds = await semanticRankIds(env, db, tokens.join(" "), allowed);
 
   const fusedIds = fuseRRF([ftsIds, likeIds, semIds]).slice(
     0,

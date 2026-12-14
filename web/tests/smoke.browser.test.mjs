@@ -745,6 +745,43 @@ try {
     await context.close();
   }
 
+  // 1-7b) 검색 결과 개수·검색 중 상태·토큰 초과 안내가 화면 구조로 전달된다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, MEMBER);
+    await page.goto(new URL("/?q=텐트", base).href);
+    const status = page.locator('[aria-label="검색 결과"]');
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[aria-label="검색 결과"]')
+          ?.textContent?.includes("검색 결과 1개"),
+      null,
+      { timeout: 3000 },
+    );
+    assert.equal(
+      await status.getAttribute("aria-live"),
+      "polite",
+      "검색 결과는 polite 라이브 리전으로 알려야 한다",
+    );
+
+    const search = page.getByLabel("물품 검색");
+    await search.fill("가 나 다 라 마 바");
+    await page.getByText("검색어는 최대 5개 단어까지").waitFor();
+    // 결과가 없으면 Empty(role=status)가 안내하므로 라이브 리전은 비어 있어야 한다
+    await page
+      .getByText("'가 나 다 라 마 바'로 찾은 물품이 없습니다")
+      .waitFor();
+    assert.equal(
+      (await status.textContent())?.trim(),
+      "",
+      "빈 결과는 Empty 가 안내하므로 라이브 리전에 중복으로 남기지 않는다",
+    );
+    console.log("PASS search result status is announced");
+    await context.close();
+  }
+
   // 1-8) 관리자 목록도 같은 경로의 query 변경을 따라간다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
