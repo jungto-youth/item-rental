@@ -9,7 +9,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { test, expect } from "vitest";
-import { createReservation, cancelReservation, cancelReservationByAdmin, returnReservation, listReservations, getMyReservations, approveReservation, rejectReservation } from "../src/services/reservations.service.ts";
+import { createReservation, cancelReservation, cancelReservationByAdmin, returnReservation, listReservations, getMyReservations, approveReservation, rejectReservation, changeReservationDueDate } from "../src/services/reservations.service.ts";
 import { withdrawMember, setMemberRole, deleteMemberRegistration } from "../src/services/members.service.ts";
 import { createItem, updateItem, deleteItem } from "../src/services/items.service.ts";
 import { renameCategory, deleteCategory } from "../src/services/categories.service.ts";
@@ -163,6 +163,43 @@ test("반납 예정일: due_at 을 저장하고 is_overdue 를 파생한다", as
   expect(overdue.reservations).toHaveLength(1);
   expect(overdue.reservations[0].is_overdue).toBe(true);
   expect(overdue.reservations[0].due_at).toBe("2020-01-01T14:59:59.999Z");
+});
+
+test("반납 예정일 변경: rented 건만 바꾸고 연체 파생·overdue 필터가 즉시 따라온다", async () => {
+  const db = freshDb();
+  const itemId = addItem(db);
+  const memberId = addMember(db, "user");
+  const sql = sqliteSql(db);
+  const oldUpdated = "2026-01-01T00:00:00.000Z";
+  db.prepare(
+    `INSERT INTO reservations (id, item_id, member_id, qty, status, due_at, updated_at)
+     VALUES (1, ?1, ?2, 1, 'rented', '2020-01-01T14:59:59.999Z', ?3)`,
+  ).run(itemId, memberId, oldUpdated);
+  db.prepare(
+    `INSERT INTO reservations (id, item_id, member_id, qty, status, due_at, updated_at)
+     VALUES (2, ?1, ?2, 1, 'pending', '2020-01-01T14:59:59.999Z', ?3)`,
+  ).run(itemId, memberId, oldUpdated);
+
+  expect((await listReservations(sql, "overdue")).reservations).toHaveLength(1);
+
+  const newDue = "2099-01-01T14:59:59.999Z";
+  expect(await changeReservationDueDate(sql, 1, newDue)).toEqual({ ok: true });
+  expect(
+    db.prepare("SELECT due_at, updated_at FROM reservations WHERE id = 1").get(),
+  ).toEqual({ due_at: newDue, updated_at: oldUpdated });
+
+  expect((await listReservations(sql, "overdue")).reservations).toHaveLength(0);
+  const mine = await getMyReservations(sql, memberId);
+  expect(mine.find((row) => row.id === 1)).toMatchObject({
+    due_at: newDue,
+    is_overdue: false,
+  });
+
+  expect(await changeReservationDueDate(sql, 2, newDue)).toEqual({ error: "bad_status" });
+  expect(await changeReservationDueDate(sql, 999, newDue)).toEqual({ error: "not_found" });
+  expect(
+    (db.prepare("SELECT due_at FROM reservations WHERE id = 2").get() as { due_at: string }).due_at,
+  ).toBe("2020-01-01T14:59:59.999Z");
 });
 
 // ===== 대여 이력 보존 (0004_rental_history) =====
