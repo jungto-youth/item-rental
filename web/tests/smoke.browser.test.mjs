@@ -2143,6 +2143,104 @@ try {
     await context.close();
   }
 
+  // 12-2) 관리자는 대여 중 건의 반납 예정일을 변경한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    const kstToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const addDays = (iso, days) => {
+      const [year, month, day] = iso.split("-").map(Number);
+      return new Date(Date.UTC(year, month - 1, day + days))
+        .toISOString()
+        .slice(0, 10);
+    };
+    const tomorrow = addDays(kstToday, 1);
+    const threeDays = addDays(kstToday, 3);
+    const tenDays = addDays(kstToday, 10);
+    let dueBody = null;
+    let failNext = true;
+    await page.route("**/api/admin/reservations/*/due-date", async (route) => {
+      dueBody = route.request().postDataJSON();
+      if (failNext) {
+        failNext = false;
+        await route.fulfill({ status: 409, json: { error: "bad_status" } });
+        return;
+      }
+      await route.fulfill({ json: { ok: true } });
+    });
+    await page.goto(new URL("admin/reservations", base).href);
+    const overdueRow = page.locator(".reservation-row", { hasText: "선풍기" });
+    await overdueRow.getByRole("button", { name: "반납일 변경", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    const text = (await dialog.innerText()).replace(/\s+/g, " ");
+    assert.ok(text.includes("현재 기한"), text);
+    assert.ok(text.includes("2026-10-10"), text);
+    assert.ok(text.includes("기한 지남"), text);
+    const dueInput = dialog.getByLabel("반납 예정일 *");
+    assert.equal(await dueInput.inputValue(), tomorrow);
+    await dialog.getByRole("button", { name: "3일", exact: true }).click();
+    assert.equal(await dueInput.inputValue(), threeDays);
+    await dialog.getByRole("button", { name: "저장", exact: true }).click();
+    await dialog.getByText("이미 처리된 대여입니다", { exact: false }).waitFor();
+    await dialog.getByRole("button", { name: "저장", exact: true }).click();
+    await page.getByText("반납 예정일을 변경했습니다", { exact: true }).waitFor();
+    assert.deepEqual(dueBody, { due_date: threeDays });
+    await context.close();
+  }
+
+  // 12-3) 범위 안의 기한을 가진 대여 중 건은 현재 기한으로 모달이 시작한다.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await mockApi(page, ADMIN);
+    const kstToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const addDays = (iso, days) => {
+      const [year, month, day] = iso.split("-").map(Number);
+      return new Date(Date.UTC(year, month - 1, day + days))
+        .toISOString()
+        .slice(0, 10);
+    };
+    const tenDays = addDays(kstToday, 10);
+    const tenDaysDueAt = `${tenDays}T14:59:59.999Z`;
+    await page.route("**/api/admin/reservations", (route) =>
+      route.fulfill({
+        json: {
+          reservations: ADMIN_RESERVATIONS.map((row) =>
+            row.id === 1
+              ? { ...row, due_at: tenDaysDueAt, is_overdue: false }
+              : row,
+          ),
+          truncated: false,
+        },
+      }),
+    );
+    await page.goto(new URL("admin/reservations", base).href);
+    const row = page
+      .locator(".reservation-row", { hasText: "10/30 청년 모임" })
+      .first();
+    await row.getByRole("button", { name: "반납일 변경", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.equal(
+      await dialog.getByLabel("반납 예정일 *").inputValue(),
+      tenDays,
+    );
+    console.log("PASS admin change due date");
+    await context.close();
+  }
+
   // 13) 관리자는 승인 대기 신청을 승인하거나 사유를 남겨 거절한다.
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

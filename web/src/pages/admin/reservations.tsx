@@ -62,9 +62,14 @@ export default function AdminReservations() {
   const [returnTarget, setReturnTarget] = createSignal<AdminReservation | null>(
     null,
   );
+  const [dueTarget, setDueTarget] = createSignal<AdminReservation | null>(null);
+  const [dueDate, setDueDate] = createSignal(defaultDueDateKst());
+  const [dueError, setDueError] = createSignal("");
+  const [dueBusy, setDueBusy] = createSignal(false);
 
-  // 단건 승인·일괄 승인·일괄 거절이 겹치지 않게 한 잠금으로 묶는다.
-  const busy = () => processingId() !== null || batchBusy() || batchRejectBusy();
+  // 단건 승인·일괄 승인·일괄 거절·반납일 변경이 겹치지 않게 한 잠금으로 묶는다.
+  const busy = () =>
+    processingId() !== null || batchBusy() || batchRejectBusy() || dueBusy();
 
   const loadGen = createGeneration();
 
@@ -384,6 +389,53 @@ export default function AdminReservations() {
     }
   };
 
+  const openDueDate = (reservation: AdminReservation) => {
+    if (busy()) return;
+    setDueTarget(reservation);
+    setDueError("");
+    // 연체 등 범위 밖 기한이면 내일로 시작해 입력의 min 제약과 맞춘다.
+    const stored = reservation.due_at ? fmtKstDate(reservation.due_at) : "";
+    setDueDate(
+      stored && isDueDateInRange(stored) ? stored : defaultDueDateKst(),
+    );
+  };
+
+  const closeDueDate = () => {
+    if (dueBusy()) return;
+    setDueTarget(null);
+  };
+
+  const submitDueDate = async () => {
+    const target = dueTarget();
+    if (!target || dueBusy()) return;
+    if (!isDueDateInRange(dueDate())) {
+      setDueError("반납 예정일을 내일부터 30일 이내로 선택해 주세요.");
+      return;
+    }
+    setDueBusy(true);
+    setDueError("");
+    try {
+      await api(`/api/admin/reservations/${target.id}/due-date`, {
+        method: "POST",
+        body: JSON.stringify({ due_date: dueDate() }),
+      });
+      setMessage("반납 예정일을 변경했습니다");
+      setMessageTone("success");
+      setDueTarget(null);
+      await reload(true);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      setDueError(
+        code === "bad_status"
+          ? "이미 처리된 대여입니다. 목록을 새로고침해 주세요."
+          : errorText(err, "반납 예정일을 변경하지 못했습니다"),
+      );
+      await reload(true);
+    } finally {
+      setDueBusy(false);
+    }
+  };
+
   const openApprove = (reservation: AdminReservation) => {
     if (busy()) return;
     setApproveTarget(reservation);
@@ -531,7 +583,9 @@ export default function AdminReservations() {
             승인 후보가 되며, 승인할 때 반납 예정일을 정합니다. 승인 시점에 재고를 다시 확인하고,
             승인하면 대여가 시작됩니다. 물품을 돌려받았으면{" "}
             <b class="font-semibold text-ink-1">반납</b>을 눌러 주세요. 반납할 때 회수 확인 사진을
-            남길 수 있고, 회원이 직접 반납한 건은 목록에서 따로 표시됩니다. 반납 예정일이 지난 건은{" "}
+            남길 수 있고, 회원이 직접 반납한 건은 목록에서 따로 표시됩니다. 대여 중인 건은{" "}
+            <b class="font-semibold text-ink-1">반납일 변경</b>으로 반납 예정일을 내일부터
+            30일 이내로 조정할 수 있으며, 변경 즉시 기한 지남 표시가 해제됩니다. 반납 예정일이 지난 건은{" "}
             <b class="font-semibold text-ink-1">기한 지남</b> 필터로 볼 수 있습니다.
           </p>
         </section>
@@ -688,6 +742,13 @@ export default function AdminReservations() {
                           반납
                         </Button>
                         <Button
+                          variant="secondary"
+                          disabled={busy()}
+                          onClick={() => openDueDate(reservation)}
+                        >
+                          반납일 변경
+                        </Button>
+                        <Button
                           variant="danger"
                           loading={processing()}
                           disabled={busy()}
@@ -786,6 +847,56 @@ export default function AdminReservations() {
         onClose={() => setReturnTarget(null)}
         onFinished={(result) => void finishReturn(result)}
       />
+
+      <Modal
+        open={dueTarget() !== null}
+        title="반납 예정일 변경"
+        maxWidth="420px"
+        onClose={closeDueDate}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={closeDueDate}
+              disabled={dueBusy()}
+            >
+              닫기
+            </Button>
+            <Button
+              variant="primary"
+              loading={dueBusy()}
+              onClick={() => void submitDueDate()}
+            >
+              저장
+            </Button>
+          </>
+        }
+      >
+        <p class="m-0 text-fine leading-normal text-ink-2">
+          '{dueTarget()?.item_name ?? "물품"}' {dueTarget()?.qty ?? 1}개의 반납
+          예정일을 변경합니다.
+        </p>
+        <p class="mt-2 mb-0 text-fine leading-normal text-ink-2">
+          현재 기한:{" "}
+          <b class="font-semibold text-ink-1">
+            {dueTarget()?.due_at ? fmtKstDate(dueTarget()!.due_at!) : "미정"}
+          </b>
+          <Show when={dueTarget()?.is_overdue}>
+            {" "}
+            <span class="text-danger">(기한 지남)</span>
+          </Show>
+        </p>
+        <RentalPeriodPicker
+          class="mt-4"
+          value={dueDate()}
+          onChange={setDueDate}
+        />
+        <Show when={dueError()}>
+          <p class="mt-2 m-0 text-fine leading-normal text-danger" role="alert">
+            {dueError()}
+          </p>
+        </Show>
+      </Modal>
 
       <Modal
         open={approveTarget() !== null}
