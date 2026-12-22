@@ -2189,8 +2189,15 @@ try {
     assert.equal(await dueInput.inputValue(), threeDays);
     await dialog.getByRole("button", { name: "저장", exact: true }).click();
     await dialog.getByText("이미 처리된 대여입니다", { exact: false }).waitFor();
+    const reloadRequest = page.waitForRequest(
+      (request) =>
+        request.method() === "GET" &&
+        new URL(request.url()).pathname === "/api/admin/reservations",
+    );
     await dialog.getByRole("button", { name: "저장", exact: true }).click();
     await page.getByText("반납 예정일을 변경했습니다", { exact: true }).waitFor();
+    await reloadRequest;
+    await dialog.waitFor({ state: "detached" });
     assert.deepEqual(dueBody, { due_date: threeDays });
     await context.close();
   }
