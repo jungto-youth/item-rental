@@ -11,6 +11,7 @@ import {
   normalizeReturnNote,
   approveReservation,
   rejectReservation,
+  changeReservationDueDate,
   type CreateReservationParams,
   type ReserveItem,
 } from "../src/services/reservations.service.ts";
@@ -474,5 +475,40 @@ test("rejectReservation: 사유가 필수이고 pending/reserved 를 거절한�
   });
   expect(await rejectReservation(bad.db, 5, "admin-1", "사유")).toEqual({
     error: "bad_status",
+  });
+});
+
+// ===== 반납 예정일 변경 =====
+
+test("changeReservationDueDate: rented 건의 due_at 만 갱신한다", async () => {
+  const dueAt = "2026-12-25T14:59:59.999Z";
+  const { db, calls } = stubSql({
+    query: (text) => (text.startsWith("UPDATE") ? [{ id: 5 }] : []),
+    batch: () => [],
+  });
+
+  expect(await changeReservationDueDate(db, 5, dueAt)).toEqual({ ok: true });
+  const update = calls.find((call) => call.text.startsWith("UPDATE"))!;
+  expect(/status = 'rented'/.test(update.text)).toEqual(true);
+  expect(/due_at = \?2/.test(update.text)).toEqual(true);
+  expect(/updated_at/.test(update.text)).toEqual(false);
+  expect(update.values).toEqual([5, dueAt]);
+});
+
+test("changeReservationDueDate: 0행이면 재조회로 bad_status 와 not_found 를 가른다", async () => {
+  const bad = stubSql({
+    query: (text) => (text.startsWith("UPDATE") ? [] : [{ id: 5 }]),
+    batch: () => [],
+  });
+  expect(await changeReservationDueDate(bad.db, 5, "2026-12-25T14:59:59.999Z")).toEqual({
+    error: "bad_status",
+  });
+
+  const missing = stubSql({
+    query: () => [],
+    batch: () => [],
+  });
+  expect(await changeReservationDueDate(missing.db, 999, "2026-12-25T14:59:59.999Z")).toEqual({
+    error: "not_found",
   });
 });
