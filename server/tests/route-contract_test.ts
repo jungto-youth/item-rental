@@ -5,7 +5,7 @@
 // 라우트가 조용히 잘못 매핑되어도 아무도 몰랐다. 여기서는 실제 HTTP 호출로 확인한다.
 import { test, expect } from "vitest";
 import { httpFixture, TEST_ORIGIN } from "./_http.fixture.ts";
-import { defaultDueDateKst } from "../../shared/rental-period.ts";
+import { defaultDueDateKst, addDaysIso, kstToday, dueAtFromKstDate } from "../../shared/rental-period.ts";
 import type { CartReservationResult } from "../../shared/api-types.ts";
 
 // 상태를 바꾸는 라우트는 정확한 Origin 이 있어야 한다 — POST/PATCH/DELETE 는
@@ -378,6 +378,83 @@ test("admin reservations: 일괄 거절은 같은 사유로 여러 건을 전이
         { id: 1, error: "bad_status" },
         { id: 3, error: "bad_status" },
       ],
+    });
+  } finally { db.close(); }
+});
+
+// ===== /api/admin/reservations — 반납 예정일 변경 =====
+test("admin reservations: 반납 예정일 변경은 rented 건만 허용하고 날짜 범위를 검증한다", async () => {
+  const { db, request, member } = httpFixture();
+  try {
+    const admin = await member("admin", "admin");
+    const user = await member("user", "user");
+    db.exec("INSERT INTO items (id, name, kind, total_qty) VALUES (1, '텐트', 'rental', 2);");
+    const oldUpdated = "2026-01-01T00:00:00.000Z";
+    db.exec(
+      `INSERT INTO reservations (id, item_id, member_id, qty, status, due_at, updated_at) VALUES
+        (1, 1, 'user', 1, 'rented', '2020-01-01T14:59:59.999Z', '${oldUpdated}'),
+        (2, 1, 'user', 1, 'pending', '2020-01-01T14:59:59.999Z', '${oldUpdated}'),
+        (3, 1, 'user', 1, 'returned', '2020-01-01T14:59:59.999Z', '${oldUpdated}');`,
+    );
+
+    const post = (id: number | string, body: unknown, headers: Record<string, string>) =>
+      request(`/api/admin/reservations/${id}/due-date`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+    const adminHeaders = { cookie: admin, ...json };
+    const userHeaders = { cookie: user, ...json };
+
+    // 인증·권한
+    expect((await post(1, { due_date: defaultDueDateKst() }, json)).status).toBe(401);
+    expect((await post(1, { due_date: defaultDueDateKst() }, userHeaders)).status).toBe(403);
+
+    // id·날짜 검증
+    expect((await post("abc", { due_date: defaultDueDateKst() }, adminHeaders)).status).toBe(400);
+    expect(await (await post(1, {}, adminHeaders)).json()).toEqual({ error: "bad_due_date" });
+    expect(await (await post(1, { due_date: "  " }, adminHeaders)).json()).toEqual({ error: "bad_due_date" });
+    expect(await (await post(1, { due_date: "2026/12/25" }, adminHeaders)).json()).toEqual({ error: "bad_due_date" });
+
+    const today = kstToday();
+    expect(await (await post(1, { due_date: today }, adminHeaders)).json()).toEqual({ error: "due_date_out_of_range" });
+    expect(await (await post(1, { due_date: addDaysIso(today, 31) }, adminHeaders)).json()).toEqual({
+      error: "due_date_out_of_range",
+    });
+
+    // 없는 건 / 잘못된 상태
+    expect((await post(999, { due_date: addDaysIso(today, 1) }, adminHeaders)).status).toBe(404);
+    expect(await (await post(2, { due_date: addDaysIso(today, 1) }, adminHeaders)).json()).toEqual({
+      error: "bad_status",
+    });
+    expect(await (await post(3, { due_date: addDaysIso(today, 1) }, adminHeaders)).json()).toEqual({
+      error: "bad_status",
+    });
+
+    // 경계값: 내일·30일 후 허용, due_at 은 KST 끝 ISO 로 저장되고 updated_at 은 그대로다
+    const tomorrow = addDaysIso(today, 1);
+    const ok = await post(1, { due_date: tomorrow }, adminHeaders);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true });
+    expect(db.prepare("SELECT due_at, updated_at FROM reservations WHERE id = 1").get()).toEqual({
+      due_at: dueAtFromKstDate(tomorrow),
+      updated_at: oldUpdated,
+    });
+
+    const thirty = addDaysIso(today, 30);
+    expect((await post(1, { due_date: thirty }, adminHeaders)).status).toBe(200);
+    expect((db.prepare("SELECT due_at FROM reservations WHERE id = 1").get() as { due_at: string }).due_at).toBe(
+      dueAtFromKstDate(thirty),
+    );
+
+    // 연체 파생 해제 — overdue 필터에서 빠진다
+    const overdue = await request("/api/admin/reservations?status=overdue", {
+      headers: { cookie: admin, ...get },
+    });
+    expect((await overdue.json() as { reservations: { id: number }[] }).reservations).toEqual([]);
+    // 다른 상태의 행은 그대로다
+    expect(db.prepare("SELECT due_at FROM reservations WHERE id = 2").get()).toEqual({
+      due_at: "2020-01-01T14:59:59.999Z",
     });
   } finally { db.close(); }
 });

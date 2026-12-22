@@ -18,6 +18,7 @@ import {
   cancelReservationByAdmin,
   approveReservation,
   rejectReservation,
+  changeReservationDueDate,
   getReservationNotice,
   getReservationNotices,
   type TransitionResult,
@@ -312,6 +313,26 @@ adminReservationsRoute.post("/:id/cancel", async (c) => {
   if (!Number.isInteger(id)) return c.json({ error: "bad_id" }, 400);
   const db: Sql = getDb(c.env);
   const result = await cancelReservationByAdmin(db, id, c.get("user")!.id);
+  return mapTransition(c, result);
+});
+
+// 반납 예정일 변경 — rented 건의 due_at 만 바꾼다. 승인 때와 달리 날짜는 필수이며
+// 기존 범위 규칙(내일~30일)을 그대로 쓴다. 연체는 파생이라 목록·다이제스트가 즉시 따라온다.
+adminReservationsRoute.post("/:id/due-date", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id)) return c.json({ error: "bad_id" }, 400);
+
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = typeof body.due_date === "string" ? body.due_date.trim() : "";
+  if (!raw || !isIsoDate(raw)) return c.json({ error: "bad_due_date" }, 400);
+  if (!isDueDateInRange(raw)) {
+    return c.json({ error: "due_date_out_of_range" }, 400);
+  }
+  const dueAt = dueAtFromKstDate(raw);
+  if (!dueAt) return c.json({ error: "bad_due_date" }, 400);
+
+  const db: Sql = getDb(c.env);
+  const result = await changeReservationDueDate(db, id, dueAt);
   return mapTransition(c, result);
 });
 
