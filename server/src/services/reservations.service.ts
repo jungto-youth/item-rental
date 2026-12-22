@@ -473,6 +473,25 @@ async function transition(
   return { error: "bad_status" };
 }
 
+// 반납 예정일 변경 — 대여 중(rented) 건의 due_at 만 갱신한다.
+// 연체는 저장 상태가 아니라 due_at < now 파생이므로 이 한 컬럼으로 목록·다이제스트가 함께 바뀐다.
+// updated_at 은 상태 전이 시각 관례이므로 건드리지 않는다.
+export async function changeReservationDueDate(
+  db: Sql,
+  reservationId: number,
+  dueAt: string,
+): Promise<TransitionResult> {
+  return transition(
+    db,
+    reservationId,
+    `UPDATE reservations
+        SET due_at = ?2
+      WHERE id = ?1 AND status = 'rented'
+      RETURNING id`,
+    [reservationId, dueAt],
+  );
+}
+
 // 관리자 목록 — 대기(pending/reserved)가 맨 위, 그 안에서는 오래된 순(FIFO).
 // 반납 예정일이 지난 대여 중 건이 그다음, 나머지는 최근 신청순이다.
 // 날짜가 없어져 초과 경고(conflict_count)도 없다: 신청 가드가 점유 수량을 직접 세므로
